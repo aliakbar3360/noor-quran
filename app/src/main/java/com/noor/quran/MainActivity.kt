@@ -40,6 +40,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 private val Forest = Color(0xFF103D35)
 private val Emerald = Color(0xFF1D705C)
@@ -47,7 +50,7 @@ private val Gold = Color(0xFFC9A45C)
 private val Cream = Color(0xFFF6F4EE)
 private val Ink = Color(0xFF202B27)
 
-enum class AppPage { HOME, LIBRARY, AUDIO, SAVED, SETTINGS }
+enum class AppPage { HOME, LIBRARY, AUDIO, SAVED, MESSAGES, SETTINGS }
 enum class BookId { QURAN, NAHJ, SAHIFA, MAFATIH }
 
 data class Book(
@@ -97,6 +100,7 @@ fun NoorApp() {
                         Triple("کتابخانه", Icons.Rounded.LocalLibrary, AppPage.LIBRARY),
                         Triple("صوت", Icons.Rounded.Headphones, AppPage.AUDIO),
                         Triple("ذخیره‌ها", Icons.Rounded.Bookmark, AppPage.SAVED),
+                        Triple("پیام‌ها", Icons.Rounded.Mail, AppPage.MESSAGES),
                         Triple("تنظیمات", Icons.Rounded.Settings, AppPage.SETTINGS)
                     )
                     tabs.forEach { (label, icon, target) ->
@@ -124,6 +128,7 @@ fun NoorApp() {
                 AppPage.LIBRARY -> LibraryScreen(Modifier.padding(padding)) { selectedBook = it }
                 AppPage.AUDIO -> AudioScreen(Modifier.padding(padding))
                 AppPage.SAVED -> SavedScreen(Modifier.padding(padding))
+                AppPage.MESSAGES -> MessagesScreen(Modifier.padding(padding))
                 AppPage.SETTINGS -> SettingsScreen(
                     Modifier.padding(padding), language, { language = it },
                     offlineAll, { offlineAll = it }, nightMode, { nightMode = it }
@@ -547,6 +552,80 @@ fun AudioScreen(modifier: Modifier) {
             }
         }
         Text("پخش‌کننده و دانلود آفلاین صوت در مرحله اتصال منابع صوتی فعال می‌شود.", color = Color.Gray, fontSize = 11.sp)
+    }
+}
+
+data class NoorMessage(val id: String, val title: String, val body: String, val date: String)
+
+private suspend fun loadNoorMessages(): List<NoorMessage> = withContext(Dispatchers.IO) {
+    val connection = (URL("https://raw.githubusercontent.com/aliakbar3360/noor-quran/main/messages.json").openConnection() as HttpURLConnection)
+    connection.connectTimeout = 10000
+    connection.readTimeout = 10000
+    connection.requestMethod = "GET"
+    try {
+        val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val array = JSONObject(text).optJSONArray("messages") ?: org.json.JSONArray()
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            NoorMessage(item.optString("id"), item.optString("title"), item.optString("body"), item.optString("date"))
+        }.reversed()
+    } finally { connection.disconnect() }
+}
+
+@Composable
+fun MessagesScreen(modifier: Modifier) {
+    var messages by remember { mutableStateOf<List<NoorMessage>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refresh) {
+        loading = true
+        error = false
+        try { messages = loadNoorMessages() } catch (_: Exception) { error = true }
+        loading = false
+    }
+    Column(modifier.fillMaxSize().padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("پیام‌های نور", color = Forest, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("اطلاعیه‌ها و پیام‌های مدیر برنامه", color = Emerald, fontSize = 12.sp)
+            }
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "تازه‌سازی", tint = Forest) }
+        }
+        Spacer(Modifier.height(14.dp))
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Emerald) }
+            error -> Column(Modifier.fillMaxWidth().padding(top = 35.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.CloudOff, null, tint = Gold, modifier = Modifier.size(42.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("دریافت پیام‌ها ممکن نشد.", color = Forest, fontWeight = FontWeight.Bold)
+                Text("اتصال اینترنت را بررسی کن و دوباره تلاش کن.", color = Color.Gray, fontSize = 12.sp)
+                TextButton(onClick = { refresh++ }) { Text("تلاش دوباره") }
+            }
+            messages.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.MarkEmailRead, null, tint = Gold, modifier = Modifier.size(48.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("فعلاً پیامی ثبت نشده است.", color = Forest, fontWeight = FontWeight.Bold)
+                    Text("پیام‌های جدید مدیر در این بخش نمایش داده می‌شوند.", color = Color.Gray, fontSize = 12.sp)
+                }
+            }
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(messages) { message ->
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Campaign, null, tint = Gold)
+                                Spacer(Modifier.width(8.dp))
+                                Text(message.title, Modifier.weight(1f), color = Forest, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(message.body, color = Ink, fontSize = 14.sp, lineHeight = 24.sp)
+                            if (message.date.isNotBlank()) Text(message.date, color = Color.Gray, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
