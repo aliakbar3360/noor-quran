@@ -28,6 +28,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Download verified Quran text from Tanzil
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=xml&agree=true" --output app/src/main/assets/quran-uthmani.xml
+          test -s app/src/main/assets/quran-uthmani.xml
+          echo "Downloaded Tanzil Uthmani XML: $(wc -c < app/src/main/assets/quran-uthmani.xml) bytes"
+
       - name: Build Noor APK
         run: gradle --no-daemon :app:assembleDebug
 
