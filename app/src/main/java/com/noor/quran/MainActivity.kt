@@ -1,0 +1,322 @@
+package com.noor.quran
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Forest = Color(0xFF103D35)
+private val Emerald = Color(0xFF1D705C)
+private val Gold = Color(0xFFC9A45C)
+private val Cream = Color(0xFFF6F4EE)
+private val Ink = Color(0xFF202B27)
+
+enum class AppPage { HOME, LIBRARY, AUDIO, SAVED, SETTINGS }
+enum class BookId { QURAN, NAHJ, SAHIFA, MAFATIH }
+
+data class Book(
+    val id: BookId,
+    val title: String,
+    val subtitle: String,
+    val description: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
+private val books = listOf(
+    Book(BookId.QURAN, "قرآن کریم", "۱۱۴ سوره", "متن قرآن، ترجمه و تلاوت", Icons.Rounded.MenuBook),
+    Book(BookId.NAHJ, "نهج‌البلاغه", "خطبه‌ها، نامه‌ها و حکمت‌ها", "گزیده‌ای از سخنان و نامه‌های امام علی (ع)", Icons.Rounded.AutoStories),
+    Book(BookId.SAHIFA, "صحیفه سجادیه", "۵۴ دعا", "مجموعه دعاهای امام سجاد (ع)", Icons.Rounded.Spa),
+    Book(BookId.MAFATIH, "مفاتیح‌الجنان", "دعاها، زیارات و اعمال", "مجموعه دعاها و اعمال عبادی", Icons.Rounded.Star)
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { NoorApp() }
+    }
+}
+
+@Composable
+fun NoorApp() {
+    var page by remember { mutableStateOf(AppPage.HOME) }
+    var selectedBook by remember { mutableStateOf<Book?>(null) }
+    var language by remember { mutableStateOf("فارسی") }
+    var offlineAll by remember { mutableStateOf(true) }
+    var nightMode by remember { mutableStateOf(false) }
+
+    val bg = if (nightMode) Color(0xFF111B18) else Cream
+    val surface = if (nightMode) Color(0xFF1B2924) else Color.White
+    val foreground = if (nightMode) Color(0xFFF2F0E8) else Ink
+
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = Forest, secondary = Gold, background = bg, surface = surface,
+        onBackground = foreground, onSurface = foreground
+    )) {
+        Scaffold(
+            containerColor = bg,
+            bottomBar = {
+                NavigationBar(containerColor = surface) {
+                    val tabs = listOf(
+                        Triple("خانه", Icons.Rounded.Home, AppPage.HOME),
+                        Triple("کتابخانه", Icons.Rounded.LocalLibrary, AppPage.LIBRARY),
+                        Triple("صوت", Icons.Rounded.Headphones, AppPage.AUDIO),
+                        Triple("ذخیره‌ها", Icons.Rounded.Bookmark, AppPage.SAVED),
+                        Triple("تنظیمات", Icons.Rounded.Settings, AppPage.SETTINGS)
+                    )
+                    tabs.forEach { (label, icon, target) ->
+                        NavigationBarItem(
+                            selected = page == target,
+                            onClick = { selectedBook = null; page = target },
+                            icon = { Icon(icon, contentDescription = label) },
+                            label = { Text(label, fontSize = 10.sp) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            if (selectedBook != null) {
+                BookDetailScreen(
+                    selectedBook!!,
+                    Modifier.padding(padding),
+                    language,
+                    onBack = { selectedBook = null }
+                )
+            } else when (page) {
+                AppPage.HOME -> HomeScreen(Modifier.padding(padding), language) {
+                    page = AppPage.LIBRARY
+                }
+                AppPage.LIBRARY -> LibraryScreen(Modifier.padding(padding)) { selectedBook = it }
+                AppPage.AUDIO -> AudioScreen(Modifier.padding(padding))
+                AppPage.SAVED -> SavedScreen(Modifier.padding(padding))
+                AppPage.SETTINGS -> SettingsScreen(
+                    Modifier.padding(padding), language, { language = it },
+                    offlineAll, { offlineAll = it }, nightMode, { nightMode = it }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(modifier: Modifier, language: String, onLibrary: () -> Unit) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(17.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("السلام علیک", color = Emerald, fontSize = 13.sp)
+                    Text("به نور خوش آمدی", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+                    Text("کتابخانه همراه معارف اسلامی", color = Color.Gray, fontSize = 12.sp)
+                }
+                Box(Modifier.size(48.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.WbSunny, null, tint = Gold)
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(25.dp)) {
+                Column(Modifier.fillMaxWidth().padding(21.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("یک لحظه برای آرامش", color = Color(0xFFE5D4A8), fontSize = 13.sp)
+                    Text("با نور، هر روز به دانایی نزدیک‌تر شو", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("قرآن، دعا و سخنان اهل‌بیت (ع)", color = Color(0xFFE1E9E5), fontSize = 12.sp)
+                    Button(onClick = onLibrary, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Forest)) {
+                        Text("ورود به کتابخانه", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        item { Text("کتابخانه من", color = Forest, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+        items(books) { book -> BookCard(book) { onLibrary() } }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAE5D8)), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CloudDone, null, tint = Emerald, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("آماده برای مطالعه آفلاین", color = Forest, fontWeight = FontWeight.Bold)
+                        Text("پس از دریافت بسته‌های معتبر کتاب‌ها", color = Ink, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(modifier: Modifier, onBook: (Book) -> Unit) {
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(24.dp))
+        Text("کتابخانه نور", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("چهار گنجینه در یک همراه", color = Emerald, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = "", onValueChange = {}, readOnly = true,
+            placeholder = { Text("جستجو در کتاب‌ها") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
+        )
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+            items(books) { book -> BookCard(book) { onBook(book) } }
+        }
+    }
+}
+
+@Composable
+fun BookCard(book: Book, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(19.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).background(Color(0xFFEAF0EB), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                Icon(book.icon, null, tint = Emerald, modifier = Modifier.size(27.dp))
+            }
+            Spacer(Modifier.width(13.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(book.title, color = Forest, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(book.subtitle, color = Gold, fontSize = 11.sp)
+                Text(book.description, color = Color.Gray, fontSize = 11.sp)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+        }
+    }
+}
+
+@Composable
+fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: () -> Unit) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
+            Text(book.title, color = Forest, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(book.icon, null, tint = Gold, modifier = Modifier.size(42.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(book.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("نسخه چندزبانه · $language", color = Color(0xFFE6D9B9), fontSize = 12.sp)
+            }
+        }
+        Text("بخش‌های کتاب", color = Forest, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        val sections = when (book.id) {
+            BookId.QURAN -> listOf("فهرست سوره‌ها", "ترجمه آیات", "تلاوت قاریان", "تفسیر")
+            BookId.NAHJ -> listOf("خطبه‌ها", "نامه‌ها", "حکمت‌ها")
+            BookId.SAHIFA -> listOf("فهرست دعاها", "دعای مکارم‌الاخلاق", "مناجات‌ها")
+            BookId.MAFATIH -> listOf("اعمال روزانه", "اعمال ماه‌ها", "زیارات", "تعقیبات نماز")
+        }
+        sections.forEach { section ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(section, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "محتوای کامل و ترجمه‌های تأییدشده در بسته‌های کتابخانه‌ای نسخه بعدی اضافه می‌شوند.",
+            color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun AudioScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("مرکز صوت", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("تلاوت قرآن و فایل‌های صوتی دعاها", color = Emerald)
+        listOf("تلاوت قرآن", "دعاهای صحیفه سجادیه", "ادعیه و زیارات مفاتیح").forEach {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.PlayCircle, null, tint = Emerald, modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(it, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Medium)
+                    Text("به‌زودی", color = Gold, fontSize = 11.sp)
+                }
+            }
+        }
+        Text("پخش‌کننده و دانلود آفلاین صوت در مرحله اتصال منابع صوتی فعال می‌شود.", color = Color.Gray, fontSize = 11.sp)
+    }
+}
+
+@Composable
+fun SavedScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Rounded.BookmarkBorder, null, tint = Gold, modifier = Modifier.size(55.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("نشانک‌ها و ذخیره‌ها", fontSize = 22.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("آیات، دعاها و بخش‌های موردعلاقه‌ات اینجا جمع می‌شوند.", color = Color.Gray, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    modifier: Modifier, language: String, onLanguage: (String) -> Unit,
+    offline: Boolean, onOffline: (Boolean) -> Unit,
+    night: Boolean, onNight: (Boolean) -> Unit
+) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Text("تنظیمات نور", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("زبان برنامه و شیوه مطالعه را انتخاب کن.", color = Emerald)
+        Text("زبان ترجمه", color = Forest, fontWeight = FontWeight.Bold)
+        listOf("فارسی", "دری", "English").forEach { option ->
+            Row(
+                Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp))
+                    .clickable { onLanguage(option) }.padding(15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(option, Modifier.weight(1f), color = Ink)
+                RadioButton(selected = language == option, onClick = { onLanguage(option) })
+            }
+        }
+        HorizontalDivider()
+        SettingSwitch("دریافت بسته کامل آفلاین", "هدف این تنظیم، دسترسی بدون اینترنت به چهار کتاب است.", offline, onOffline)
+        SettingSwitch("حالت شب", "مطالعه راحت‌تر در محیط کم‌نور.", night, onNight)
+        HorizontalDivider()
+        Text("درباره نور", color = Forest, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(
+            "کتابخانه جامع اسلامی شامل قرآن کریم، نهج‌البلاغه، صحیفه سجادیه و مفاتیح‌الجنان.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        Text("ارائه‌شده توسط:", color = Color.Gray, fontSize = 11.sp)
+        Text(
+            "مجمع هیئت‌های مذهبی مهاجرین افغانستانی مقیم حسن‌آباد فشافویه",
+            color = Forest, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+        )
+        Text("برنامه‌نویس: Aliakbar Mohammadi", color = Forest, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        Text("نسخه ۰.۳ · نور", color = Color.Gray, fontSize = 11.sp)
+    }
+}
+
+@Composable
+fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Forest, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Color.Gray, fontSize = 11.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onChecked)
+    }
+}
