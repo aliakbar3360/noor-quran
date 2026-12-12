@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.os.Bundle
 import android.icu.text.SimpleDateFormat as IcuDateFormat
-import android.icu.util.PersianCalendar
 import android.icu.util.IslamicCalendar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -260,9 +259,7 @@ fun PrayerTimesCard() {
 
     val now = Date()
     val persian = remember(now.time) {
-        val cal = PersianCalendar()
-        cal.timeInMillis = now.time
-        IcuDateFormat("yyyy/MM/dd", Locale("fa")).apply { calendar = cal }.format(now)
+        IcuDateFormat("yyyy/MM/dd", android.icu.util.ULocale("fa_IR@calendar=persian")).format(now)
     }
     val hijri = remember(now.time) {
         val cal = IslamicCalendar()
