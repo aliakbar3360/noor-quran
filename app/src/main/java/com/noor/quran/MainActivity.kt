@@ -236,6 +236,28 @@ fun PrayerTimesCard() {
         ActivityResultContracts.RequestPermission()
     ) { }
 
+    var audioSelected by remember {
+        mutableStateOf(context.getSharedPreferences("noor_prayer_settings", android.content.Context.MODE_PRIVATE)
+            .getString("adhan_uri", null) != null)
+    }
+    val audioPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                context.getSharedPreferences("noor_prayer_settings", android.content.Context.MODE_PRIVATE)
+                    .edit().putString("adhan_uri", uri.toString()).apply()
+                audioSelected = true
+                message = "فایل اذان ذخیره شد؛ هنگام وقت نماز به‌صورت خودکار پخش می‌شود."
+            } catch (_: Exception) {
+                message = "دسترسی به فایل صوتی ذخیره نشد؛ دوباره انتخاب کن."
+            }
+        }
+    }
+
     val now = Date()
     val persian = remember(now.time) {
         val cal = PersianCalendar()
@@ -290,7 +312,16 @@ fun PrayerTimesCard() {
                     Text("فعال‌کردن اعلان‌های نماز")
                 }
             }
-            Text("اعلان‌ها برای ۷ روز آینده زمان‌بندی می‌شوند. صدای اعلان فعلاً صدای پیش‌فرض گوشی است.", color = Color.Gray, fontSize = 10.sp)
+            OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                Icon(Icons.Rounded.MusicNote, null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (audioSelected) "تغییر فایل صوتی اذان" else "انتخاب فایل صوتی اذان")
+            }
+            Text(
+                if (audioSelected) "فایل انتخاب‌شده هنگام فرا رسیدن وقت نماز پخش می‌شود."
+                else "برای پخش خودکار اذان، یک فایل صوتی از گوشی انتخاب کن.",
+                color = Color.Gray, fontSize = 10.sp
+            )
         }
     }
 }
