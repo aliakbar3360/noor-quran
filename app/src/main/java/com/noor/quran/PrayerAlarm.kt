@@ -89,6 +89,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 )
             } catch (_: Exception) { }
         }
+        PrayerAlarmScheduler.restore(context)
     }
 }
 
