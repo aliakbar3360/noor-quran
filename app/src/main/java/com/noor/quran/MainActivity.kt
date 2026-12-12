@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -380,6 +382,10 @@ fun BookCard(book: Book, onClick: () -> Unit) {
 
 @Composable
 fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: () -> Unit) {
+    if (book.id == BookId.QURAN) {
+        QuranReaderScreen(modifier, onBack)
+        return
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
@@ -395,7 +401,7 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         }
         Text("بخش‌های کتاب", color = Forest, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         val sections = when (book.id) {
-            BookId.QURAN -> listOf("فهرست سوره‌ها", "ترجمه آیات", "تلاوت قاریان", "تفسیر")
+            BookId.QURAN -> emptyList()
             BookId.NAHJ -> listOf("خطبه‌ها", "نامه‌ها", "حکمت‌ها")
             BookId.SAHIFA -> listOf("فهرست دعاها", "دعای مکارم‌الاخلاق", "مناجات‌ها")
             BookId.MAFATIH -> listOf("اعمال روزانه", "اعمال ماه‌ها", "زیارات", "تعقیبات نماز")
@@ -410,9 +416,118 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         }
         Spacer(Modifier.weight(1f))
         Text(
-            "محتوای کامل و ترجمه‌های تأییدشده در بسته‌های کتابخانه‌ای نسخه بعدی اضافه می‌شوند.",
+            "محتوای کامل این مجموعه پس از تأیید نسخه مرجع و مجوز انتشار اضافه می‌شود.",
             color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var surahs by remember { mutableStateOf<List<QuranSurah>>(emptyList()) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var selectedSurah by remember { mutableStateOf<QuranSurah?>(null) }
+    var query by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        try {
+            surahs = withContext(Dispatchers.IO) { QuranRepository.load(context) }
+        } catch (error: Exception) {
+            loadError = "بارگذاری متن قرآن ناموفق بود: ${error.message ?: "خطای نامشخص"}"
+        }
+    }
+
+    if (selectedSurah != null) {
+        Column(modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { selectedSurah = null }) {
+                    Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Forest)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(selectedSurah!!.name, color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("سوره ${selectedSurah!!.number} · ${selectedSurah!!.ayahs.size} آیه", color = Color.Gray, fontSize = 12.sp)
+                }
+            }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(selectedSurah!!.ayahs) { ayah ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.End) {
+                            Text(
+                                ayah.arabic,
+                                color = Ink,
+                                fontSize = 25.sp,
+                                lineHeight = 43.sp,
+                                textAlign = TextAlign.End
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("﴿ ${ayah.number} ﴾", color = Gold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Column(modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
+                Column {
+                    Text("قرآن کریم", color = Forest, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("متن عربی عثمانی · منبع Tanzil", color = Emerald, fontSize = 11.sp)
+                }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("جستجوی نام سوره") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                singleLine = true,
+                shape = RoundedCornerShape(15.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            when {
+                loadError != null -> Text(loadError!!, color = Color.Red, modifier = Modifier.padding(12.dp))
+                surahs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Emerald)
+                }
+                else -> {
+                    Text("۱۱۴ سوره · ${surahs.sumOf { it.ayahs.size }} آیه", color = Color.Gray, fontSize = 12.sp)
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(surahs.filter { it.name.contains(query.trim(), ignoreCase = true) || it.number.toString() == query.trim() }) { surah ->
+                            Card(
+                                Modifier.fillMaxWidth().clickable { selectedSurah = surah },
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(15.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(38.dp).background(Color(0xFFEAF0EB), CircleShape), contentAlignment = Alignment.Center) {
+                                        Text(surah.number.toString(), color = Forest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(surah.name, color = Forest, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                        Text("${surah.ayahs.size} آیه", color = Color.Gray, fontSize = 11.sp)
+                                    }
+                                    Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
