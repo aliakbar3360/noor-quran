@@ -45,13 +45,13 @@ object PrayerCalculator {
         val fajrRaw = solarNoon - hourAngle(-16.0)
         val ishaRaw = solarNoon + hourAngle(-14.0)
         // Middle-of-the-night fallback for high-latitude summer days when twilight angles do not occur.
-        val fajr = if (fajrRaw.isFinite()) fajrRaw else sunrise - nightLength / 2.0
+        val fajr = if (fajrRaw.isFinite()) fajrRaw else sunrise - nightLength * (16.0 / 60.0)
         val dhuhr = solarNoon + 1.0 / 60.0
         val asrAltitude = Math.toDegrees(atan(1.0 / (1.0 + tan(abs(lat - dec)))))
         val asr = solarNoon + hourAngle(asrAltitude)
         val maghribRaw = solarNoon + hourAngle(-4.0)
         val maghrib = if (maghribRaw.isFinite()) maghribRaw else sunset + 4.0 / 60.0
-        val isha = if (ishaRaw.isFinite()) ishaRaw else sunset + nightLength / 2.0
+        val isha = if (ishaRaw.isFinite()) ishaRaw else sunset + nightLength * (14.0 / 60.0)
         val values = listOf(
             "اذان صبح" to fajr, "طلوع آفتاب" to sunrise, "اذان ظهر" to dhuhr,
             "عصر" to asr, "غروب آفتاب" to sunset, "اذان مغرب" to maghrib, "عشاء" to isha
