@@ -40,9 +40,30 @@ object PrayerAlarmScheduler {
                         context, requestCode, intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, moment.dateTime.toInstant().toEpochMilli(), pending)
+                    setPrayerAlarm(alarmManager, moment.dateTime.toInstant().toEpochMilli(), pending)
+                    val reminderTime = moment.dateTime.minusMinutes(10)
+                    if (reminderTime.isAfter(java.time.ZonedDateTime.now(zone))) {
+                        val reminderIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+                            putExtra("prayer_name", moment.name)
+                            putExtra("city_label", label)
+                            putExtra("is_reminder", true)
+                        }
+                        val reminderPending = PendingIntent.getBroadcast(
+                            context, requestCode xor 0x40000000, reminderIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        setPrayerAlarm(alarmManager, reminderTime.toInstant().toEpochMilli(), reminderPending)
+                    }
                 }
             }
+        }
+    }
+
+    private fun setPrayerAlarm(manager: AlarmManager, triggerAt: Long, pending: PendingIntent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.canScheduleExactAlarms()) {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        } else {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         }
     }
 
@@ -82,7 +103,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         } catch (_: SecurityException) { }
         val audioUri = context.getSharedPreferences("noor_prayer_settings", Context.MODE_PRIVATE)
             .getString("adhan_uri", null)
-        if (!audioUri.isNullOrBlank()) {
+        if (!isReminder && !audioUri.isNullOrBlank()) {
             try {
                 androidx.core.content.ContextCompat.startForegroundService(
                     context, Intent(context, PrayerAdhanService::class.java)
