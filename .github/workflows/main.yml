@@ -33,6 +33,7 @@ jobs:
           mkdir -p app/src/main/assets
           curl --fail --location --retry 3 "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=xml&agree=true" --output app/src/main/assets/quran-uthmani.xml
           test -s app/src/main/assets/quran-uthmani.xml
+          cp licenses/TANZIL_QURAN_NOTICE.txt app/src/main/assets/TANZIL_QURAN_NOTICE.txt
           echo "Downloaded Tanzil Uthmani XML: $(wc -c < app/src/main/assets/quran-uthmani.xml) bytes"
 
       - name: Build Noor APK
