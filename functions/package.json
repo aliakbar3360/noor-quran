@@ -1,0 +1,12 @@
+{
+  "name": "noor-notifications",
+  "description": "Secure admin-only push notifications for Noor",
+  "main": "index.js",
+  "engines": { "node": "20" },
+  "scripts": { "serve": "firebase emulators:start --only functions,firestore", "deploy": "firebase deploy --only functions,firestore:rules" },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.1.1"
+  },
+  "private": true
+}
