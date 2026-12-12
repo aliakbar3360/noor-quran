@@ -20,7 +20,9 @@ object PrayerCalculator {
         val e = Math.toRadians(23.439 - 0.00000036 * d)
         val decl = asin(sin(e) * sin(l))
         val rightAscension = atan2(cos(e) * sin(l), cos(l))
-        val qDegrees = Math.toDegrees(q)\n        val raDegrees = (Math.toDegrees(rightAscension) + 360.0).mod(360.0)\n        val eqTime = ((qDegrees - raDegrees + 540.0).mod(360.0) - 180.0) / 15.0
+        val qDegrees = Math.toDegrees(q)
+        val raDegrees = (Math.toDegrees(rightAscension) + 360.0).mod(360.0)
+        val eqTime = ((qDegrees - raDegrees + 540.0).mod(360.0) - 180.0) / 15.0
         val lat = Math.toRadians(latitude)
         val dec = decl
         val offset = ZonedDateTime.of(date.atStartOfDay(), zone).offset.totalSeconds / 3600.0
