@@ -79,7 +79,15 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             .build()
         try {
             NotificationManagerCompat.from(context).notify(prayer.hashCode(), notification)
-        } catch (_: SecurityException) {
+        } catch (_: SecurityException) { }
+        val audioUri = context.getSharedPreferences("noor_prayer_settings", Context.MODE_PRIVATE)
+            .getString("adhan_uri", null)
+        if (!audioUri.isNullOrBlank()) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(
+                    context, Intent(context, PrayerAdhanService::class.java)
+                )
+            } catch (_: Exception) { }
         }
     }
 }
