@@ -309,6 +309,19 @@ fun PrayerTimesCard() {
                     Text("فعال‌کردن اعلان‌های نماز")
                 }
             }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                !(context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()) {
+                TextButton(onClick = {
+                    try {
+                        context.startActivity(android.content.Intent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            android.net.Uri.parse("package:" + context.packageName)
+                        ))
+                    } catch (_: Exception) { }
+                }) {
+                    Text("فعال‌کردن زمان‌بندی دقیق اذان")
+                }
+            }
             OutlinedButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
                 Icon(Icons.Rounded.MusicNote, null)
                 Spacer(Modifier.width(6.dp))
