@@ -90,16 +90,17 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prayer = intent.getStringExtra("prayer_name") ?: "وقت نماز"
         val city = intent.getStringExtra("city_label") ?: "موقعیت فعلی"
+        val isReminder = intent.getBooleanExtra("is_reminder", false)
         val notification = NotificationCompat.Builder(context, "noor_prayer_times")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("نور | $prayer")
-            .setContentText("وقت نماز در $city فرا رسیده است.")
+            .setContentTitle(if (isReminder) "۱۰ دقیقه تا اذان $prayer" else "نور | $prayer")
+            .setContentText(if (isReminder) "ده دقیقه تا وقت نماز در $city باقی مانده است." else "وقت نماز در $city فرا رسیده است.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify(prayer.hashCode(), notification)
+            NotificationManagerCompat.from(context).notify(prayer.hashCode() + if (isReminder) 1 else 0, notification)
         } catch (_: SecurityException) { }
         val audioUri = context.getSharedPreferences("noor_prayer_settings", Context.MODE_PRIVATE)
             .getString("adhan_uri", null)
