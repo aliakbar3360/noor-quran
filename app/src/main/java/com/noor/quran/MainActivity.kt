@@ -151,6 +151,7 @@ fun HomeScreen(modifier: Modifier, language: String, onLibrary: () -> Unit) {
                 }
             }
         }
+        item { PrayerTimesCard() }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(25.dp)) {
                 Column(Modifier.fillMaxWidth().padding(21.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,6 +177,120 @@ fun HomeScreen(modifier: Modifier, language: String, onLibrary: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+fun PrayerTimesCard() {
+    val context = LocalContext.current
+    val locationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+    var prayerDay by remember { mutableStateOf<PrayerDay?>(null) }
+    var message by remember { mutableStateOf("برای محاسبه دقیق اوقات شرعی، موقعیت مکانی را فعال کن.") }
+    var loading by remember { mutableStateOf(false) }
+
+    fun loadLocation() {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) { message = "دسترسی موقعیت مکانی لازم است."; return }
+        loading = true
+        try {
+            locationClient.getCurrentLocation(
+                if (fine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                CancellationTokenSource().token
+            ).addOnSuccessListener { location ->
+                loading = false
+                if (location == null) {
+                    message = "موقعیت دریافت نشد؛ GPS یا خدمات مکان‌یابی گوشی را روشن کن و دوباره بزن."
+                } else {
+                    val label = try {
+                        @Suppress("DEPRECATION")
+                        Geocoder(context, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1)
+                            ?.firstOrNull()?.locality ?: "موقعیت فعلی"
+                    } catch (_: Exception) { "موقعیت فعلی" }
+                    val day = PrayerCalculator.calculate(location.latitude, location.longitude,
+                        LocalDate.now(ZoneId.systemDefault()), ZoneId.systemDefault(), label)
+                    prayerDay = day
+                    message = "محاسبه بر پایه روش جعفری (اثناعشری) · $label"
+                    PrayerAlarmScheduler.schedule(context, location.latitude, location.longitude, label)
+                }
+            }.addOnFailureListener {
+                loading = false
+                message = "دریافت موقعیت ناموفق بود؛ دوباره تلاش کن."
+            }
+        } catch (_: SecurityException) {
+            loading = false
+            message = "مجوز موقعیت مکانی صادر نشده است."
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true) loadLocation()
+        else message = "بدون مجوز موقعیت، اوقات شرعی قابل محاسبه نیست."
+    }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    val now = Date()
+    val persian = remember(now.time) {
+        val cal = PersianCalendar()
+        cal.timeInMillis = now.time
+        IcuDateFormat("yyyy/MM/dd", Locale("fa")).apply { calendar = cal }.format(now)
+    }
+    val hijri = remember(now.time) {
+        val cal = IslamicCalendar()
+        cal.timeInMillis = now.time
+        IcuDateFormat("yyyy/MM/dd", Locale("fa")).apply { calendar = cal }.format(now)
+    }
+    val gregorian = remember(now.time) { IcuDateFormat("yyyy/MM/dd", Locale("fa")).format(now) }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CalendarMonth, null, tint = Emerald)
+                Spacer(Modifier.width(8.dp))
+                Text("تقویم و اوقات شرعی", color = Forest, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("شمسی: $persian    قمری: $hijri    میلادی: $gregorian", color = Ink, fontSize = 11.sp)
+            Text(message, color = Color.Gray, fontSize = 11.sp)
+            if (prayerDay == null) {
+                Button(onClick = {
+                    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) loadLocation()
+                    else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }, enabled = !loading, colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.MyLocation, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (loading) "در حال دریافت موقعیت..." else "فعال‌سازی موقعیت و اوقات شرعی")
+                }
+            } else {
+                prayerDay!!.moments.forEach { moment ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(moment.name, Modifier.weight(1f), color = Ink, fontSize = 13.sp)
+                        Text(moment.dateTime.format(DateTimeFormatter.ofPattern("HH:mm")), color = Forest, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                OutlinedButton(onClick = { loadLocation() }) {
+                    Icon(Icons.Rounded.Refresh, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("به‌روزرسانی موقعیت و اوقات")
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                TextButton(onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                    Text("فعال‌کردن اعلان‌های نماز")
+                }
+            }
+            Text("اعلان‌ها برای ۷ روز آینده زمان‌بندی می‌شوند. صدای اعلان فعلاً صدای پیش‌فرض گوشی است.", color = Color.Gray, fontSize = 10.sp)
         }
     }
 }
