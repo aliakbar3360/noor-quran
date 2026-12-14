@@ -61,6 +61,47 @@ data class Book(
     val icon: androidx.compose.ui.graphics.vector.ImageVector
 )
 
+data class SavedVerse(
+    val key: String,
+    val surahNumber: Int,
+    val surahName: String,
+    val ayahNumber: Int,
+    val arabic: String
+)
+
+private fun readSavedVerses(context: android.content.Context): List<SavedVerse> {
+    val raw = context.getSharedPreferences("noor_saved", android.content.Context.MODE_PRIVATE)
+        .getString("verses", "[]") ?: "[]"
+    return try {
+        val array = org.json.JSONArray(raw)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            SavedVerse(
+                item.optString("key"),
+                item.optInt("surahNumber"),
+                item.optString("surahName"),
+                item.optInt("ayahNumber"),
+                item.optString("arabic")
+            ).takeIf { it.key.isNotBlank() && it.arabic.isNotBlank() }
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+private fun writeSavedVerses(context: android.content.Context, verses: List<SavedVerse>) {
+    val array = org.json.JSONArray()
+    verses.forEach { verse ->
+        array.put(JSONObject().apply {
+            put("key", verse.key)
+            put("surahNumber", verse.surahNumber)
+            put("surahName", verse.surahName)
+            put("ayahNumber", verse.ayahNumber)
+            put("arabic", verse.arabic)
+        })
+    }
+    context.getSharedPreferences("noor_saved", android.content.Context.MODE_PRIVATE)
+        .edit().putString("verses", array.toString()).apply()
+}
+
 private val books = listOf(
     Book(BookId.QURAN, "قرآن کریم", "۱۱۴ سوره", "متن قرآن، ترجمه و تلاوت", Icons.Rounded.MenuBook),
     Book(BookId.NAHJ, "نهج‌البلاغه", "خطبه‌ها، نامه‌ها و حکمت‌ها", "گزیده‌ای از سخنان و نامه‌های امام علی (ع)", Icons.Rounded.AutoStories),
@@ -449,6 +490,7 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
 @Composable
 fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
+    var savedKeys by remember { mutableStateOf(readSavedVerses(context).map { it.key }.toSet()) }
     var surahs by remember { mutableStateOf<List<QuranSurah>>(emptyList()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var selectedSurah by remember { mutableStateOf<QuranSurah?>(null) }
@@ -492,7 +534,30 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                                 textAlign = TextAlign.End
                             )
                             Spacer(Modifier.height(8.dp))
-                            Text("﴿ ${ayah.number} ﴾", color = Gold, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                val verseKey = "${selectedSurah!!.number}:${ayah.number}"
+                                IconButton(onClick = {
+                                    val current = readSavedVerses(context).toMutableList()
+                                    if (verseKey in savedKeys) {
+                                        current.removeAll { it.key == verseKey }
+                                        savedKeys = savedKeys - verseKey
+                                    } else {
+                                        current.add(SavedVerse(
+                                            verseKey, selectedSurah!!.number, selectedSurah!!.name,
+                                            ayah.number, ayah.arabic
+                                        ))
+                                        savedKeys = savedKeys + verseKey
+                                    }
+                                    writeSavedVerses(context, current)
+                                }) {
+                                    Icon(
+                                        if (verseKey in savedKeys) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                        contentDescription = if (verseKey in savedKeys) "حذف از نشانک‌ها" else "ذخیره آیه",
+                                        tint = if (verseKey in savedKeys) Gold else Emerald
+                                    )
+                                }
+                                Text("﴿ ${ayah.number} ﴾", color = Gold, fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -655,11 +720,42 @@ fun MessagesScreen(modifier: Modifier) {
 
 @Composable
 fun SavedScreen(modifier: Modifier) {
-    Column(modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Rounded.BookmarkBorder, null, tint = Gold, modifier = Modifier.size(55.dp))
-        Spacer(Modifier.height(12.dp))
-        Text("نشانک‌ها و ذخیره‌ها", fontSize = 22.sp, color = Forest, fontWeight = FontWeight.Bold)
-        Text("آیات، دعاها و بخش‌های موردعلاقه‌ات اینجا جمع می‌شوند.", color = Color.Gray, textAlign = TextAlign.Center)
+    val context = LocalContext.current
+    var saved by remember { mutableStateOf(readSavedVerses(context)) }
+    LaunchedEffect(Unit) { saved = readSavedVerses(context) }
+    Column(modifier.fillMaxSize().padding(20.dp)) {
+        Text("نشانک‌ها و ذخیره‌ها", fontSize = 25.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("آیه‌هایی که برای مطالعه بعدی نگه داشته‌ای.", color = Emerald, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        if (saved.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.BookmarkBorder, null, tint = Gold, modifier = Modifier.size(55.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("هنوز آیه‌ای ذخیره نکرده‌ای.", color = Forest, fontWeight = FontWeight.Bold)
+                    Text("در صفحه قرآن، روی نشانک کنار هر آیه بزن.", color = Color.Gray, fontSize = 12.sp)
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(saved, key = { it.key }) { verse ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), horizontalAlignment = Alignment.End) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${verse.surahName} · آیه ${verse.ayahNumber}", Modifier.weight(1f), color = Forest, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = {
+                                    saved = saved.filterNot { it.key == verse.key }
+                                    writeSavedVerses(context, saved)
+                                }) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "حذف نشانک", tint = Gold)
+                                }
+                            }
+                            Text(verse.arabic, color = Ink, fontSize = 23.sp, lineHeight = 40.sp, textAlign = TextAlign.End)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
