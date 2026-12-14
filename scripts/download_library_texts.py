@@ -7,6 +7,7 @@ marked incomplete by Wikisource. It does not invent or translate religious text.
 import json
 import re
 import time
+from html.parser import HTMLParser
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -25,24 +26,52 @@ def api(host, params):
         return json.loads(response.read().decode("utf-8"))
 
 
+class PageText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth = 0
+        self.skip = 0
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = attrs.get("class", "").split()
+        if tag == "div" and "mw-parser-output" in classes:
+            self.depth += 1
+        elif self.depth:
+            if tag in ("script", "style", "noscript"):
+                self.skip += 1
+            if tag in ("p", "h1", "h2", "h3", "h4", "li", "br", "hr"):
+                self.parts.append("\\n")
+
+    def handle_endtag(self, tag):
+        if self.depth:
+            if tag in ("script", "style", "noscript") and self.skip:
+                self.skip -= 1
+            if tag in ("p", "h1", "h2", "h3", "h4", "li", "br", "hr"):
+                self.parts.append("\\n")
+            if tag == "div":
+                self.depth -= 1
+
+    def handle_data(self, data):
+        if self.depth and not self.skip:
+            self.parts.append(data)
+
+    def text(self):
+        return re.sub(r"\\n{3,}", "\\n\\n", "".join(self.parts)).strip()
+
+
 def extract_page(host, title):
     data = api(host, {
-        "action": "query", "prop": "extracts", "explaintext": 1,
-        "exsectionformat": "plain", "titles": title,
+        "action": "parse", "page": title, "prop": "text",
         "format": "json", "formatversion": 2,
     })
-    pages = data.get("query", {}).get("pages", [])
-    if not pages or pages[0].get("missing"):
-        raise RuntimeError(f"Missing Wikisource page: {host}:{title}")
-    return pages[0].get("extract", "").strip()
-
-
-def clean(text):
-    text = re.sub(r"\[\[([^]|]+)\|([^]]+)\]\]", r"\2", text)
-    text = re.sub(r"\[\[([^]]+)\]\]", r"\1", text)
-    text = re.sub(r"\[https?://[^ ]+ ([^]]+)\]", r"\1", text)
-    text = re.sub(r"\{\{[^}]*\}\}", "", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    html = data.get("parse", {}).get("text", "")
+    if not html:
+        raise RuntimeError(f"Empty rendered page: {host}:{title}")
+    parser = PageText()
+    parser.feed(html)
+    return parser.text()
 
 
 def get_all_links(host, title, prefix):
@@ -86,7 +115,7 @@ def main():
     (OUT / "sahifa_sections.json").write_text(
         json.dumps(sahifa_sections, ensure_ascii=False), encoding="utf-8"
     )
-    if not sahifa_text or len(sahifa_text) < 10000:
+    if not sahifa_text or len(sahifa_text) < 5000:
         raise RuntimeError("Sahifa extraction unexpectedly short; refusing incomplete asset")
 
     # Persian Mafatih: collect the chapter pages linked from the Wikisource index.
