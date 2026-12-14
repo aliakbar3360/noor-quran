@@ -157,7 +157,9 @@ def main():
             if not chunk:
                 break
             target.write(chunk)
-    if pdf_path.stat().st_size < 20_000_000 or pdf_path.read_bytes()[:4] != b"%PDF":
+    with pdf_path.open("rb") as pdf_file:
+        pdf_signature = pdf_file.read(4)
+    if pdf_path.stat().st_size < 20_000_000 or pdf_signature != b"%PDF":
         raise RuntimeError("Mafatih PDF download is incomplete or invalid")
 
     # Persian Mafatih: collect the chapter pages linked from the Wikisource index.
