@@ -33,7 +33,6 @@ jobs:
           mkdir -p app/src/main/assets
           curl --fail --location --retry 3 "https://tanzil.net/pub/download/index.php?quranType=uthmani&outType=xml&agree=true" --output app/src/main/assets/quran-uthmani.xml
           test -s app/src/main/assets/quran-uthmani.xml
-          test -s app/src/main/assets/quran_translation.json
           cp licenses/TANZIL_QURAN_NOTICE.txt app/src/main/assets/TANZIL_QURAN_NOTICE.txt
           echo "Downloaded Tanzil Uthmani XML: $(wc -c < app/src/main/assets/quran-uthmani.xml) bytes"
 
@@ -56,6 +55,7 @@ jobs:
       - name: Download Wikisource Sahifa and Mafatih texts
         run: |
           python3 scripts/download_library_texts.py
+          test -s app/src/main/assets/quran_translation.json
           test -s app/src/main/assets/sahifa_sections.json
           test -s app/src/main/assets/mafatih_sections.json
           test -s app/src/main/assets/mafatih_full.pdf
