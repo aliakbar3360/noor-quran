@@ -325,6 +325,26 @@ fun PrayerTimesCard() {
     }
     val gregorian = remember(now.time) { IcuDateFormat("yyyy/MM/dd", Locale("fa")).format(now) }
 
+    val hijriMonth = remember(now.time) { IslamicCalendar().apply { timeInMillis = now.time }.get(android.icu.util.Calendar.MONTH) }
+    val hijriDay = remember(now.time) { IslamicCalendar().apply { timeInMillis = now.time }.get(android.icu.util.Calendar.DAY_OF_MONTH) }
+    val hijriMonthName = remember(now.time) {
+        IslamicCalendar().apply { timeInMillis = now.time }
+            .getDisplayName(android.icu.util.Calendar.MONTH, android.icu.util.Calendar.LONG, Locale("fa")) ?: "ماه قمری"
+    }
+    val selectedLunarEvents = listOf(
+        Triple(0, 1, "آغاز سال قمری"),
+        Triple(0, 10, "عاشورای حسینی"),
+        Triple(1, 20, "اربعین حسینی"),
+        Triple(2, 17, "میلاد پیامبر اکرم (ص) و امام صادق (ع)"),
+        Triple(6, 13, "ولادت امیرالمؤمنین علی (ع)"),
+        Triple(6, 27, "مبعث پیامبر اکرم (ص)"),
+        Triple(7, 15, "ولادت حضرت مهدی (عج)"),
+        Triple(8, 21, "شهادت امیرالمؤمنین علی (ع)"),
+        Triple(9, 1, "عید سعید فطر"),
+        Triple(11, 10, "عید قربان"),
+        Triple(11, 18, "عید غدیر خم")
+    ).filter { it.first == hijriMonth }.sortedBy { it.second }
+
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -334,6 +354,19 @@ fun PrayerTimesCard() {
                 Text("تقویم و اوقات شرعی", color = Forest, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Text("شمسی: $persian    قمری: $hijri    میلادی: $gregorian", color = Ink, fontSize = 11.sp)
+            Text("مناسبت‌های منتخب $hijriMonthName", color = Forest, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (selectedLunarEvents.isEmpty()) {
+                Text("برای این ماه مناسبتی در فهرست منتخب نور ثبت نشده است.", color = Color.Gray, fontSize = 10.sp)
+            } else {
+                selectedLunarEvents.forEach { event ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(event.second.toString(), color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(event.third, color = Ink, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (event.second == hijriDay) Text("امروز", color = Emerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             Text(message, color = Color.Gray, fontSize = 11.sp)
             if (prayerDay == null) {
                 Button(onClick = {
