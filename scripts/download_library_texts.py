@@ -201,7 +201,9 @@ def main():
             "license": "CC BY-SA (Wikimedia terms); underlying 1937-era work marked public domain on source page",
             "sections_extracted": len(mafatih_sections),
             "linked_pages_without_text": len(mafatih_empty_pages),
-            "source_page_marked_incomplete": True,\n            "complete_scanned_pdf": "mafatih_full.pdf",\n            "complete_scanned_pdf_bytes": pdf_path.stat().st_size,
+            "source_page_marked_incomplete": True,
+            "complete_scanned_pdf": "mafatih_full.pdf",
+            "complete_scanned_pdf_bytes": pdf_path.stat().st_size,
         },
     }
     (OUT / "WIKISOURCE_TEXT_NOTICE.json").write_text(
