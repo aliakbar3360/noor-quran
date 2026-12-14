@@ -912,7 +912,7 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
                 Column {
                     Text("قرآن کریم", color = Forest, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("متن عربی: Tanzil · ترجمه فارسی: مرکز ترجمه رواد / QuranEnc · نسخه $translationVersion", color = Emerald, fontSize = 9.sp)
+                    Text("متن عربی: Tanzil · ترجمه فارسی: رواد / Islamhouse.com · QuranEnc · نسخه $translationVersion", color = Emerald, fontSize = 9.sp)
                 }
             }
             OutlinedTextField(
