@@ -141,8 +141,14 @@ def download_quran_translation():
     entries = catalog.get("translations", [])
     rowwad = next((
         item for item in entries
-        if item.get("language_iso_code") == "fa"
-        and "rowwad" in (str(item.get("title", "")) + " " + str(item.get("description", ""))).lower()
+        if item.get("key") == "persian_ih"
+        or (
+            item.get("language_iso_code") == "fa"
+            and (
+                "rowwad" in (str(item.get("title", "")) + " " + str(item.get("description", ""))).lower()
+                or "رواد" in (str(item.get("title", "")) + " " + str(item.get("description", "")))
+            )
+        )
     ), None)
     if not rowwad or not rowwad.get("key"):
         raise RuntimeError("QuranEnc Persian Rowwad translation was not found in the official catalog")
