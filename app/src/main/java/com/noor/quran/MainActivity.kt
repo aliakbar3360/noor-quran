@@ -455,6 +455,21 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         NahjReaderScreen(modifier, onBack)
         return
     }
+    if (book.id == BookId.SAHIFA) {
+        LicensedTextReaderScreen(
+            modifier, onBack, "صحیفه سجادیه", "sahifa_sections.json",
+            "متن عربی از ویکی‌مصدر · مجوز CC BY-SA"
+        )
+        return
+    }
+    if (book.id == BookId.MAFATIH) {
+        LicensedTextReaderScreen(
+            modifier, onBack, "مفاتیح‌الجنان", "mafatih_sections.json",
+            "متن فارسی و عربی از ویکی‌نبشته · نسخه منبع در حال تکمیل است",
+            "توجه: ویکی‌نبشته این اثر را ناتمام علامت‌گذاری کرده؛ این نسخه را نباید کامل تلقی کرد."
+        )
+        return
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
@@ -488,6 +503,105 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
             "محتوای کامل این مجموعه پس از تأیید نسخه مرجع و مجوز انتشار اضافه می‌شود.",
             color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center
         )
+    }
+}
+
+data class LicensedTextSection(val title: String, val body: String)
+
+private fun loadLicensedTextSections(context: android.content.Context, assetName: String): List<LicensedTextSection> {
+    val raw = context.assets.open(assetName).bufferedReader(Charsets.UTF_8).use { it.readText() }
+    val array = org.json.JSONArray(raw)
+    return (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val title = item.optString("title").trim()
+        val body = item.optString("body").trim()
+        if (body.isBlank()) null else LicensedTextSection(title.ifBlank { "بخش ${index + 1}" }, body)
+    }
+}
+
+@Composable
+fun LicensedTextReaderScreen(
+    modifier: Modifier,
+    onBack: () -> Unit,
+    title: String,
+    assetName: String,
+    sourceLabel: String,
+    warning: String? = null
+) {
+    val context = LocalContext.current
+    var sections by remember(assetName) { mutableStateOf<List<LicensedTextSection>>(emptyList()) }
+    var selected by remember { mutableStateOf<LicensedTextSection?>(null) }
+    var query by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(assetName) {
+        try {
+            sections = withContext(Dispatchers.IO) { loadLicensedTextSections(context, assetName) }
+        } catch (e: Exception) {
+            error = "بارگذاری متن انجام نشد: ${e.message ?: "خطای نامشخص"}"
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (selected != null) selected = null else onBack() }) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Forest)
+            }
+            Text(title, color = Forest, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        if (selected == null) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                placeholder = { Text("جستجو در متن") }
+            )
+            Text(sourceLabel, color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(vertical = 6.dp))
+            if (warning != null) {
+                Text(warning, color = Color(0xFF9A6B18), fontSize = 11.sp,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF4D9), RoundedCornerShape(10.dp)).padding(10.dp))
+            }
+            if (error != null) {
+                Text(error!!, color = MaterialTheme.colorScheme.error)
+            } else if (sections.isEmpty()) {
+                CircularProgressIndicator(color = Emerald)
+            } else {
+                val filtered = sections.filter {
+                    query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true)
+                }
+                Text("${filtered.size} بخش", color = Color.Gray, fontSize = 11.sp,
+                    modifier = Modifier.padding(vertical = 6.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filtered) { section ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selected = section },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(section.title, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Medium)
+                                Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(selected!!.title, color = Forest, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 8.dp))
+            LazyColumn {
+                item {
+                    Text(
+                        selected!!.body,
+                        modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).padding(16.dp),
+                        color = Ink, fontSize = 18.sp, lineHeight = 34.sp, textAlign = TextAlign.Right
+                    )
+                    Text(sourceLabel, color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(vertical = 12.dp))
+                }
+            }
+        }
     }
 }
 
