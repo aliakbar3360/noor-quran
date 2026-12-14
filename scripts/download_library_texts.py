@@ -182,14 +182,14 @@ def main():
     sahifa_lines = sahifa_text.splitlines()
     heading_indices = []
     for line_index, line in enumerate(sahifa_lines):
-        normalized = re.sub(r"[\\u064B-\\u065F\\u0670]", "", line).strip()
-        if re.match(r"^(?:الدعاء|الدعای|دعای|دعاء)\\s+", normalized):
+        normalized = re.sub(r"[\u064B-\u065F\u0670]", "", line).strip()
+        if re.match(r"^(?:الدعاء|الدعای|دعای|دعاء)\s+", normalized):
             heading_indices.append(line_index)
     sahifa_sections = []
     for section_index, line_index in enumerate(heading_indices):
         next_index = heading_indices[section_index + 1] if section_index + 1 < len(heading_indices) else len(sahifa_lines)
         title = sahifa_lines[line_index].strip()
-        body = "\\n".join(sahifa_lines[line_index + 1:next_index]).strip()
+        body = "\n".join(sahifa_lines[line_index + 1:next_index]).strip()
         if body:
             sahifa_sections.append({"title": title, "body": body})
     (OUT / "sahifa_sections.json").write_text(
@@ -234,7 +234,7 @@ def main():
     mafatih_sections = []
     mafatih_empty_pages = []
     for title in page_titles:
-        body = clean(extract_page("fa.wikisource.org", title, allow_empty=True))
+        body = "\n".join(sahifa_lines[line_index + 1:next_index]).strip()
         if body:
             mafatih_sections.append({
                 "title": title.split("/", 1)[-1],
