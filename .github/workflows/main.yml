@@ -57,7 +57,6 @@ jobs:
           python3 scripts/download_library_texts.py
           test -s app/src/main/assets/sahifa_sections.json
           test -s app/src/main/assets/mafatih_sections.json
-          cp app/src/main/assets/WIKISOURCE_TEXT_NOTICE.json app/src/main/assets/WIKISOURCE_TEXT_NOTICE.json.copy
 
       - name: Build Noor APK
         run: gradle --no-daemon :app:assembleDebug
