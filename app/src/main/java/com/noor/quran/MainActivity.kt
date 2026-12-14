@@ -4,6 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import java.io.File
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import android.icu.text.SimpleDateFormat as IcuDateFormat
 import android.icu.util.IslamicCalendar
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -463,11 +469,7 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         return
     }
     if (book.id == BookId.MAFATIH) {
-        LicensedTextReaderScreen(
-            modifier, onBack, "مفاتیح‌الجنان", "mafatih_sections.json",
-            "متن فارسی و عربی از ویکی‌نبشته · نسخه منبع در حال تکمیل است",
-            "توجه: ویکی‌نبشته این اثر را ناتمام علامت‌گذاری کرده؛ این نسخه را نباید کامل تلقی کرد."
-        )
+        MafatihPdfReaderScreen(modifier, onBack)
         return
     }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
@@ -502,6 +504,97 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         Text(
             "محتوای کامل این مجموعه پس از تأیید نسخه مرجع و مجوز انتشار اضافه می‌شود.",
             color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun MafatihPdfReaderScreen(modifier: Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var pageIndex by remember { mutableIntStateOf(0) }
+    var pageCount by remember { mutableIntStateOf(0) }
+    var pageBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(pageIndex) {
+        loading = true
+        error = null
+        try {
+            val result = withContext(Dispatchers.IO) {
+                val pdfFile = File(context.cacheDir, "mafatih_full.pdf")
+                if (!pdfFile.exists() || pdfFile.length() < 20_000_000L) {
+                    context.assets.open("mafatih_full.pdf").use { input ->
+                        pdfFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+                ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        if (renderer.pageCount <= 0) throw IllegalStateException("فایل مفاتیح صفحه‌ای ندارد")
+                        val safeIndex = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                        renderer.openPage(safeIndex).use { page ->
+                            val targetWidth = 1400
+                            val scale = targetWidth.toFloat() / page.width.toFloat()
+                            val bitmap = Bitmap.createBitmap(
+                                targetWidth,
+                                (page.height * scale).toInt().coerceAtLeast(1),
+                                Bitmap.Config.ARGB_8888
+                            )
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            Pair(bitmap, renderer.pageCount)
+                        }
+                    }
+                }
+            }
+            pageBitmap = result.first
+            pageCount = result.second
+        } catch (e: Exception) {
+            error = "باز کردن نسخه کامل مفاتیح انجام نشد: ${e.message ?: "خطای نامشخص"}"
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
+            Column(Modifier.weight(1f)) {
+                Text("مفاتیح‌الجنان", color = Forest, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("نسخه چاپی کامل · اسکن ۶۱۸ صفحه‌ای", color = Color.Gray, fontSize = 10.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (pageIndex > 0) pageIndex-- }, enabled = pageIndex > 0) {
+                Icon(Icons.Rounded.ChevronRight, null)
+                Text("صفحه قبل")
+            }
+            Text(if (pageCount > 0) "صفحه ${pageIndex + 1} از $pageCount" else "در حال آماده‌سازی",
+                color = Ink, fontSize = 12.sp)
+            TextButton(onClick = { if (pageIndex + 1 < pageCount) pageIndex++ }, enabled = pageCount > 0 && pageIndex + 1 < pageCount) {
+                Text("صفحه بعد")
+                Icon(Icons.Rounded.ChevronLeft, null)
+            }
+        }
+        if (loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Emerald)
+            }
+        } else if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+        } else if (pageBitmap != null) {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Image(
+                        bitmap = pageBitmap!!.asImageBitmap(),
+                        contentDescription = "صفحه ${pageIndex + 1} مفاتیح‌الجنان",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+        Text(
+            "منبع: نسخهٔ چاپ تبریز ۱۳۱۶ شمسی / ۱۹۳۷ میلادی؛ فایل اسکن‌شده برای مطالعه آفلاین.",
+            color = Color.Gray, fontSize = 9.sp, modifier = Modifier.padding(vertical = 5.dp)
         )
     }
 }
