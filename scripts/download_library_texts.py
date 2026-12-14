@@ -120,14 +120,14 @@ def main():
     # Arabic Sahifa: Wikimedia Wikisource text, CC BY-SA; expected 54 core duas.
     sahifa_title = "الصحيفة السجادية"
     sahifa_text = clean(extract_page("ar.wikisource.org", sahifa_title))
-    heading = re.compile(r"(?m)^الدعاء\s+([^\n:：]+)(?::|：)?\s*(.*)$")
+    heading = re.compile(r"(?m)^\\s*((?:الدعاء|الدعای|دعای|دعاء)\\s+[^\\n:：]+)(?::|：)?\\s*(.*)$")
     matches = list(heading.finditer(sahifa_text))
     sahifa_sections = []
     if matches:
         for i, match in enumerate(matches):
             end = matches[i + 1].start() if i + 1 < len(matches) else len(sahifa_text)
             body = sahifa_text[match.end():end].strip()
-            title = "الدعاء " + match.group(1).strip()
+            title = match.group(1).strip()
             if body:
                 sahifa_sections.append({"title": title, "body": body})
     if not sahifa_sections:
@@ -137,6 +137,28 @@ def main():
     )
     if not sahifa_text or len(sahifa_text) < 5000:
         raise RuntimeError("Sahifa extraction unexpectedly short; refusing incomplete asset")
+
+    # Ship a complete, public-domain scanned 1937 Persian edition as an offline PDF.
+    file_title = "File:کتاب مفاتیح الجنان.pdf"
+    file_info = api("fa.wikisource.org", {
+        "action": "query", "titles": file_title, "prop": "imageinfo",
+        "iiprop": "url|size", "format": "json", "formatversion": 2,
+    })
+    file_pages = file_info.get("query", {}).get("pages", [])
+    image_info = (file_pages[0].get("imageinfo") or [{}])[0] if file_pages else {}
+    pdf_url = image_info.get("url")
+    if not pdf_url or not pdf_url.lower().split("?", 1)[0].endswith(".pdf"):
+        raise RuntimeError("Could not resolve the public-domain Mafatih PDF")
+    pdf_path = OUT / "mafatih_full.pdf"
+    request = urllib.request.Request(pdf_url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(request, timeout=180) as response, pdf_path.open("wb") as target:
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            target.write(chunk)
+    if pdf_path.stat().st_size < 20_000_000 or pdf_path.read_bytes()[:4] != b"%PDF":
+        raise RuntimeError("Mafatih PDF download is incomplete or invalid")
 
     # Persian Mafatih: collect the chapter pages linked from the Wikisource index.
     mafatih_root = "مفاتیح الجنان"
@@ -175,7 +197,7 @@ def main():
             "license": "CC BY-SA (Wikimedia terms); underlying 1937-era work marked public domain on source page",
             "sections_extracted": len(mafatih_sections),
             "linked_pages_without_text": len(mafatih_empty_pages),
-            "source_page_marked_incomplete": True,
+            "source_page_marked_incomplete": True,\n            "complete_scanned_pdf": "mafatih_full.pdf",\n            "complete_scanned_pdf_bytes": pdf_path.stat().st_size,
         },
     }
     (OUT / "WIKISOURCE_TEXT_NOTICE.json").write_text(
