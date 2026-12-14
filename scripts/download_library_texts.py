@@ -8,6 +8,7 @@ import json
 import re
 import time
 from html.parser import HTMLParser
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
