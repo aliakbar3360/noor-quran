@@ -36,20 +36,20 @@ class PageText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = attrs.get("class", "").split()
-        if tag == "div" and "mw-parser-output" in classes:
+        if tag == "div" and (self.depth > 0 or "mw-parser-output" in classes):
             self.depth += 1
         elif self.depth:
             if tag in ("script", "style", "noscript"):
                 self.skip += 1
             if tag in ("p", "h1", "h2", "h3", "h4", "li", "br", "hr"):
-                self.parts.append("\\n")
+                self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if self.depth:
             if tag in ("script", "style", "noscript") and self.skip:
                 self.skip -= 1
             if tag in ("p", "h1", "h2", "h3", "h4", "li", "br", "hr"):
-                self.parts.append("\\n")
+                self.parts.append("\n")
             if tag == "div":
                 self.depth -= 1
 
@@ -58,7 +58,7 @@ class PageText(HTMLParser):
             self.parts.append(data)
 
     def text(self):
-        return re.sub(r"\\n{3,}", "\\n\\n", "".join(self.parts)).strip()
+        return re.sub(r"\n{3,}", "\n\n", "".join(self.parts)).strip()
 
 
 def extract_page(host, title):
@@ -126,21 +126,14 @@ def main():
     if not page_titles:
         raise RuntimeError("No Mafatih chapter pages were found on Wikisource")
     mafatih_sections = []
-    for i in range(0, len(page_titles), 20):
-        batch = page_titles[i:i + 20]
-        data = api("fa.wikisource.org", {
-            "action": "query", "prop": "extracts", "explaintext": 1,
-            "exsectionformat": "plain", "titles": "|".join(batch),
-            "format": "json", "formatversion": 2,
-        })
-        for page in data.get("query", {}).get("pages", []):
-            body = clean(page.get("extract", ""))
-            if body:
-                mafatih_sections.append({
-                    "title": page.get("title", "").split("/", 1)[-1],
-                    "body": body,
-                })
-        time.sleep(0.25)
+    for title in page_titles:
+        body = clean(extract_page("fa.wikisource.org", title))
+        if body:
+            mafatih_sections.append({
+                "title": title.split("/", 1)[-1],
+                "body": body,
+            })
+        time.sleep(0.15)
 
     (OUT / "mafatih_sections.json").write_text(
         json.dumps(mafatih_sections, ensure_ascii=False), encoding="utf-8"
