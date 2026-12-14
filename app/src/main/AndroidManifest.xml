@@ -10,6 +10,8 @@
     <application
         android:allowBackup="true"
         android:label="نور | NOOR"
+        android:icon="@drawable/noor_logo"
+        android:roundIcon="@drawable/noor_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <service android:name=".PrayerAdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback" />

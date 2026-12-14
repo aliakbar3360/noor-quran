@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -199,9 +200,11 @@ fun HomeScreen(modifier: Modifier, language: String, onLibrary: () -> Unit) {
                     Text("به نور خوش آمدی", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
                     Text("کتابخانه همراه معارف اسلامی", color = Color.Gray, fontSize = 12.sp)
                 }
-                Box(Modifier.size(48.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.WbSunny, null, tint = Gold)
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.noor_logo),
+                    contentDescription = "لوگوی نور",
+                    modifier = Modifier.size(68.dp)
+                )
             }
         }
         item { PrayerTimesCard() }
