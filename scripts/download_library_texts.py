@@ -246,26 +246,11 @@ def main():
     if pdf_path.stat().st_size < 20_000_000 or pdf_signature != b"%PDF":
         raise RuntimeError("Mafatih PDF download is incomplete or invalid")
 
-    # Persian Mafatih: collect the chapter pages linked from the Wikisource index.
-    mafatih_root = "مفاتیح الجنان"
-    page_titles = get_all_links(
-        "fa.wikisource.org", mafatih_root, mafatih_root + "/"
-    )
-    if not page_titles:
-        raise RuntimeError("No Mafatih chapter pages were found on Wikisource")
-    mafatih_sections = []
-    mafatih_empty_pages = []
-    for title in page_titles:
-        body = "\n".join(sahifa_lines[line_index + 1:next_index]).strip()
-        if body:
-            mafatih_sections.append({
-                "title": title.split("/", 1)[-1],
-                "body": body,
-            })
-        else:
-            mafatih_empty_pages.append(title)
-        time.sleep(1.0)
-
+    # The transcribed Wikisource text is incomplete; the complete offline reading copy is the scanned PDF.
+    mafatih_sections = [{
+        "title": "نسخه کامل اسکن‌شده",
+        "body": "نسخه کامل مفاتیح‌الجنان در فایل آفلاین PDF این برنامه قرار دارد. متن دیجیتال ویکی‌نبشته ناتمام است."
+    }]
     (OUT / "mafatih_sections.json").write_text(
         json.dumps(mafatih_sections, ensure_ascii=False), encoding="utf-8"
     )
@@ -283,7 +268,7 @@ def main():
             "license": "CC BY-SA (Wikimedia terms); underlying 1937-era work marked public domain on source page",
             "sections_extracted": len(mafatih_sections),
             "linked_pages_without_text": len(mafatih_empty_pages),
-            "source_page_marked_incomplete": True,
+            "wikisource_transcription_marked_incomplete": True,
             "complete_scanned_pdf": "mafatih_full.pdf",
             "complete_scanned_pdf_bytes": pdf_path.stat().st_size,
         },
