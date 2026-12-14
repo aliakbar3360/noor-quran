@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -1030,6 +1031,16 @@ fun AudioScreen(modifier: Modifier) = AudioLibraryScreen(modifier)
 
 data class NoorMessage(val id: String, val title: String, val body: String, val date: String)
 
+private fun formatNoorMessageDate(value: String): String {
+    if (value.isBlank()) return ""
+    return try {
+        Instant.parse(value).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("yyyy/MM/dd · HH:mm", Locale("fa")))
+    } catch (_: Exception) {
+        value
+    }
+}
+
 private suspend fun loadNoorMessages(): List<NoorMessage> = withContext(Dispatchers.IO) {
     val connection = (URL("https://raw.githubusercontent.com/aliakbar3360/noor-quran/main/messages.json").openConnection() as HttpURLConnection)
     connection.connectTimeout = 10000
@@ -1093,7 +1104,7 @@ fun MessagesScreen(modifier: Modifier) {
                                 Text(message.title, Modifier.weight(1f), color = Forest, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(message.body, color = Ink, fontSize = 14.sp, lineHeight = 24.sp)
-                            if (message.date.isNotBlank()) Text(message.date, color = Color.Gray, fontSize = 10.sp)
+                            if (message.date.isNotBlank()) Text(formatNoorMessageDate(message.date), color = Color.Gray, fontSize = 10.sp)
                         }
                     }
                 }
