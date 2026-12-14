@@ -51,11 +51,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Forest = Color(0xFF103D35)
-private val Emerald = Color(0xFF1D705C)
-private val Gold = Color(0xFFC9A45C)
-private val Cream = Color(0xFFF6F4EE)
-private val Ink = Color(0xFF202B27)
+val Forest = Color(0xFF103D35)
+val Emerald = Color(0xFF1D705C)
+val Gold = Color(0xFFC9A45C)
+val Cream = Color(0xFFF6F4EE)
+val Ink = Color(0xFF202B27)
 
 enum class AppPage { HOME, LIBRARY, AUDIO, SAVED, MESSAGES, SETTINGS }
 enum class BookId { QURAN, NAHJ, SAHIFA, MAFATIH }
@@ -327,9 +327,10 @@ fun PrayerTimesCard() {
 
     val hijriMonth = remember(now.time) { IslamicCalendar().apply { timeInMillis = now.time }.get(android.icu.util.Calendar.MONTH) }
     val hijriDay = remember(now.time) { IslamicCalendar().apply { timeInMillis = now.time }.get(android.icu.util.Calendar.DAY_OF_MONTH) }
-    val hijriMonthName = remember(now.time) {
-        IslamicCalendar().apply { timeInMillis = now.time }
-            .getDisplayName(android.icu.util.Calendar.MONTH, android.icu.util.Calendar.LONG, Locale("fa")) ?: "ماه قمری"
+    val hijriMonthName = remember(hijriMonth) {
+        listOf("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی",
+            "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+            .getOrElse(hijriMonth) { "ماه قمری" }
     }
     val selectedLunarEvents = listOf(
         Triple(0, 1, "آغاز سال قمری"),
