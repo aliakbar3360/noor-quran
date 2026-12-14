@@ -820,6 +820,13 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val readingPrefs = remember { context.getSharedPreferences("noor_reading_progress", android.content.Context.MODE_PRIVATE) }
     var lastSurahNumber by remember { mutableIntStateOf(readingPrefs.getInt("last_quran_surah", 1)) }
+    val translationVersion = remember {
+        runCatching {
+            context.assets.open("quran_translation.json").bufferedReader(Charsets.UTF_8).use {
+                org.json.JSONObject(it.readText()).optString("version")
+            }
+        }.getOrDefault("")
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -905,7 +912,7 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
                 Column {
                     Text("قرآن کریم", color = Forest, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("متن عربی: Tanzil · ترجمه فارسی: مرکز ترجمه رواد / QuranEnc", color = Emerald, fontSize = 10.sp)
+                    Text("متن عربی: Tanzil · ترجمه فارسی: مرکز ترجمه رواد / QuranEnc · نسخه $translationVersion", color = Emerald, fontSize = 9.sp)
                 }
             }
             OutlinedTextField(
