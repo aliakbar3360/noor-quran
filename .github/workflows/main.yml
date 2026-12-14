@@ -57,6 +57,8 @@ jobs:
           python3 scripts/download_library_texts.py
           test -s app/src/main/assets/sahifa_sections.json
           test -s app/src/main/assets/mafatih_sections.json
+          test -s app/src/main/assets/mafatih_full.pdf
+          test "$(stat -c%s app/src/main/assets/mafatih_full.pdf)" -gt 20000000
 
       - name: Build Noor APK
         run: gradle --no-daemon :app:assembleDebug
