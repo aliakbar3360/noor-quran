@@ -75,9 +75,9 @@ def extract_page(host, title):
 
 
 def clean(text):
-    text = re.sub(r"\\[edit\\]", "", text)
-    text = re.sub(r"[ \\t]+", " ", text)
-    return re.sub(r"\\n{3,}", "\\n\\n", text).strip()
+    text = re.sub(r"\[edit\]", "", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def get_all_links(host, title, prefix):
