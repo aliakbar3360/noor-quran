@@ -12,6 +12,13 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    // In-app announcements are public to read; all writes go through the
+    // authenticated publishAdminMessage Cloud Function using the Admin SDK.
+    match /publicMessages/{messageId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     match /notificationHistory/{document=**} {
       allow read, write: if false;
     }
