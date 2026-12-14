@@ -267,7 +267,6 @@ def main():
             "url": "https://fa.wikisource.org/wiki/مفاتیح_الجنان",
             "license": "CC BY-SA (Wikimedia terms); underlying 1937-era work marked public domain on source page",
             "sections_extracted": len(mafatih_sections),
-            "linked_pages_without_text": len(mafatih_empty_pages),
             "wikisource_transcription_marked_incomplete": True,
             "complete_scanned_pdf": "mafatih_full.pdf",
             "complete_scanned_pdf_bytes": pdf_path.stat().st_size,
