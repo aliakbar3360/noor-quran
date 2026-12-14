@@ -224,12 +224,24 @@ def main():
         raise RuntimeError("Could not resolve the public-domain Mafatih PDF")
     pdf_path = OUT / "mafatih_full.pdf"
     request = urllib.request.Request(pdf_url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(request, timeout=180) as response, pdf_path.open("wb") as target:
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            target.write(chunk)
+    download_error = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(request, timeout=240) as response, pdf_path.open("wb") as target:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+            download_error = None
+            break
+        except (urllib.error.HTTPError, urllib.error.URLError) as error:
+            download_error = error
+            if attempt == 4:
+                raise
+            time.sleep(min(30, 2 ** (attempt + 1)))
+    if download_error:
+        raise download_error
     with pdf_path.open("rb") as pdf_file:
         pdf_signature = pdf_file.read(4)
     if pdf_path.stat().st_size < 20_000_000 or pdf_signature != b"%PDF":
