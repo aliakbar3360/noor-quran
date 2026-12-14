@@ -61,30 +61,3 @@ exports.sendBroadcast = onCall(
     return { success: true, sent, failed };
   }
 );
-
-
-// Publish an archived in-app message. Only the authenticated primary admin may write.
-exports.publishAdminMessage = onCall(
-  { region: "europe-west1", enforceAppCheck: false },
-  async (request) => {
-    const email = request.auth?.token?.email?.toLowerCase();
-    if (!request.auth || email !== ADMIN_EMAIL) {
-      throw new HttpsError("permission-denied", "فقط مدیر اصلی اجازه انتشار پیام دارد.");
-    }
-
-    const title = String(request.data?.title || "").trim();
-    const body = String(request.data?.body || "").trim();
-    if (!title || !body || title.length > 100 || body.length > 3000) {
-      throw new HttpsError("invalid-argument", "عنوان و متن پیام الزامی است؛ عنوان حداکثر ۱۰۰ و متن حداکثر ۳۰۰۰ نویسه.");
-    }
-
-    const ref = await db.collection("publicMessages").add({
-      title,
-      body,
-      sender: ADMIN_EMAIL,
-      createdAt: FieldValue.serverTimestamp()
-    });
-
-    return { success: true, id: ref.id };
-  }
-);
