@@ -137,30 +137,32 @@ def fetch_json_url(url):
 
 
 def download_quran_translation():
-    # QuranEnc's official Persian Rowwad page uses this translation key.
-    # The published release identified by the source mirror is version 1.1.3.
-    translation_key = "persian_ih"
-    translation_version = "1.1.3"
-    verses = []
-    for surah_number in range(1, 115):
-        response = fetch_json_url(
-            f"https://quranenc.com/api/v1/translation/sura/{translation_key}/{surah_number}"
-        )
-        rows = response.get("result", [])
-        if not rows:
-            raise RuntimeError(f"QuranEnc returned no Persian translation for surah {surah_number}")
-        verses.extend(rows)
-        time.sleep(0.08)
-
+    source_url = "https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/fas-islamhousecompe.min.json"
+    source_data = fetch_json_url(source_url)
+    verses = source_data.get("quran", [])
     if len(verses) != 6236:
         raise RuntimeError(f"Persian translation must contain 6236 ayahs; got {len(verses)}")
+    seen = set()
+    for row in verses:
+        chapter = int(row.get("chapter", 0))
+        verse = int(row.get("verse", 0))
+        text = row.get("text", "")
+        key = (chapter, verse)
+        if not (1 <= chapter <= 114 and verse > 0 and isinstance(text, str) and text.strip()):
+            raise RuntimeError("Persian translation contains an invalid verse record")
+        if key in seen:
+            raise RuntimeError(f"Duplicate Persian translation verse: {chapter}:{verse}")
+        seen.add(key)
 
+    # Keep every original verse record and its text unchanged; add source provenance separately.
     payload = {
-        "publisher": "Rowwad Translation Center",
+        "publisher": "Islamhouse.com Persian Team / Rowwad Translation Center",
         "source": "QuranEnc.com",
-        "translation_key": translation_key,
-        "version": translation_version,
-        "last_update": "",
+        "translation_key": "persian_ih",
+        "version": "1.1.0-csv.1",
+        "source_url": "https://quranenc.com/en/browse/persian_ih",
+        "upstream_archive": "fawazahmed0/quran-api",
+        "upstream_file": source_url,
         "terms": [
             "Do not modify, add to, or delete translation content.",
             "Clearly identify publisher and source: Rowwad Translation Center / QuranEnc.com.",
@@ -168,15 +170,15 @@ def download_quran_translation():
             "Notify QuranEnc.com about translation notes and update to newer source versions.",
             "Do not include inappropriate advertisements alongside this translation."
         ],
-        "result": verses,
+        "quran": verses,
     }
     (OUT / "quran_translation.json").write_text(
         json.dumps(payload, ensure_ascii=False), encoding="utf-8"
     )
     print(json.dumps({
-        "quran_translation": "Rowwad Persian",
-        "translation_key": translation_key,
-        "version": translation_version,
+        "quran_translation": "Persian Rowwad",
+        "translation_key": "persian_ih",
+        "version": "1.1.0-csv.1",
         "verses": len(verses),
     }, ensure_ascii=False))
 
