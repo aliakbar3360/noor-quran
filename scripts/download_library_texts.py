@@ -61,13 +61,15 @@ class PageText(HTMLParser):
         return re.sub(r"\n{3,}", "\n\n", "".join(self.parts)).strip()
 
 
-def extract_page(host, title):
+def extract_page(host, title, allow_empty=False):
     data = api(host, {
         "action": "parse", "page": title, "prop": "text",
         "format": "json", "formatversion": 2,
     })
     html = data.get("parse", {}).get("text", "")
     if not html:
+        if allow_empty:
+            return ""
         raise RuntimeError(f"Empty rendered page: {host}:{title}")
     parser = PageText()
     parser.feed(html)
@@ -132,13 +134,16 @@ def main():
     if not page_titles:
         raise RuntimeError("No Mafatih chapter pages were found on Wikisource")
     mafatih_sections = []
+    mafatih_empty_pages = []
     for title in page_titles:
-        body = clean(extract_page("fa.wikisource.org", title))
+        body = clean(extract_page("fa.wikisource.org", title, allow_empty=True))
         if body:
             mafatih_sections.append({
                 "title": title.split("/", 1)[-1],
                 "body": body,
             })
+        else:
+            mafatih_empty_pages.append(title)
         time.sleep(0.15)
 
     (OUT / "mafatih_sections.json").write_text(
@@ -157,6 +162,7 @@ def main():
             "url": "https://fa.wikisource.org/wiki/مفاتیح_الجنان",
             "license": "CC BY-SA (Wikimedia terms); underlying 1937-era work marked public domain on source page",
             "sections_extracted": len(mafatih_sections),
+            "linked_pages_without_text": len(mafatih_empty_pages),
             "source_page_marked_incomplete": True,
         },
     }
