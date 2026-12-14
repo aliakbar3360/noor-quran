@@ -179,18 +179,19 @@ def main():
     # Arabic Sahifa: Wikimedia Wikisource text, CC BY-SA; expected 54 core duas.
     sahifa_title = "الصحيفة السجادية"
     sahifa_text = clean(extract_page("ar.wikisource.org", sahifa_title))
-    heading = re.compile(r"(?m)^\s*((?:الدعاء|الدعای|دعای|دعاء)\s+[^\n:：]+)(?::|：)?\s*(.*)$")
-    matches = list(heading.finditer(sahifa_text))
+    sahifa_lines = sahifa_text.splitlines()
+    heading_indices = []
+    for line_index, line in enumerate(sahifa_lines):
+        normalized = re.sub(r"[\\u064B-\\u065F\\u0670]", "", line).strip()
+        if re.match(r"^(?:الدعاء|الدعای|دعای|دعاء)\\s+", normalized):
+            heading_indices.append(line_index)
     sahifa_sections = []
-    if matches:
-        for i, match in enumerate(matches):
-            end = matches[i + 1].start() if i + 1 < len(matches) else len(sahifa_text)
-            body = sahifa_text[match.end():end].strip()
-            title = match.group(1).strip()
-            if body:
-                sahifa_sections.append({"title": title, "body": body})
-    if not sahifa_sections:
-        sahifa_sections = [{"title": "متن الصحيفة السجادية", "body": sahifa_text}]
+    for section_index, line_index in enumerate(heading_indices):
+        next_index = heading_indices[section_index + 1] if section_index + 1 < len(heading_indices) else len(sahifa_lines)
+        title = sahifa_lines[line_index].strip()
+        body = "\\n".join(sahifa_lines[line_index + 1:next_index]).strip()
+        if body:
+            sahifa_sections.append({"title": title, "body": body})
     (OUT / "sahifa_sections.json").write_text(
         json.dumps(sahifa_sections, ensure_ascii=False), encoding="utf-8"
     )
