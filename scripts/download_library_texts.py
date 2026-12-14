@@ -114,8 +114,67 @@ def get_all_links(host, title, prefix):
     return sorted(set(links))
 
 
+def fetch_json_url(url):
+    request = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=90) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def download_quran_translation():
+    catalog = fetch_json_url("https://quranenc.com/api/v1/translations/list/fa?localization=fa")
+    entries = catalog.get("translations", [])
+    rowwad = next((
+        item for item in entries
+        if item.get("language_iso_code") == "fa"
+        and "rowwad" in (str(item.get("title", "")) + " " + str(item.get("description", ""))).lower()
+    ), None)
+    if not rowwad or not rowwad.get("key"):
+        raise RuntimeError("QuranEnc Persian Rowwad translation was not found in the official catalog")
+
+    translation_key = rowwad["key"]
+    verses = []
+    for surah_number in range(1, 115):
+        response = fetch_json_url(
+            f"https://quranenc.com/api/v1/translation/sura/{translation_key}/{surah_number}"
+        )
+        rows = response.get("result", [])
+        if not rows:
+            raise RuntimeError(f"QuranEnc returned no Persian translation for surah {surah_number}")
+        verses.extend(rows)
+        time.sleep(0.08)
+
+    if len(verses) != 6236:
+        raise RuntimeError(f"Persian translation must contain 6236 ayahs; got {len(verses)}")
+
+    payload = {
+        "publisher": "Rowwad Translation Center",
+        "source": "QuranEnc.com",
+        "translation_key": translation_key,
+        "version": rowwad.get("version", ""),
+        "last_update": rowwad.get("last_update", ""),
+        "terms": [
+            "Do not modify, add to, or delete translation content.",
+            "Clearly identify publisher and source: Rowwad Translation Center / QuranEnc.com.",
+            "Include the translation version and preserve source transcript information.",
+            "Notify QuranEnc.com about translation notes and update to newer source versions.",
+            "Do not include inappropriate advertisements alongside this translation."
+        ],
+        "result": verses,
+    }
+    (OUT / "quran_translation.json").write_text(
+        json.dumps(payload, ensure_ascii=False), encoding="utf-8"
+    )
+    print(json.dumps({
+        "quran_translation": "Rowwad Persian",
+        "translation_key": translation_key,
+        "version": rowwad.get("version", ""),
+        "verses": len(verses),
+    }, ensure_ascii=False))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    download_quran_translation()
 
     # Arabic Sahifa: Wikimedia Wikisource text, CC BY-SA; expected 54 core duas.
     sahifa_title = "الصحيفة السجادية"
