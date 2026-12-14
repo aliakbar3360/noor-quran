@@ -451,6 +451,10 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
         QuranReaderScreen(modifier, onBack)
         return
     }
+    if (book.id == BookId.NAHJ) {
+        NahjReaderScreen(modifier, onBack)
+        return
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
@@ -484,6 +488,118 @@ fun BookDetailScreen(book: Book, modifier: Modifier, language: String, onBack: (
             "محتوای کامل این مجموعه پس از تأیید نسخه مرجع و مجوز انتشار اضافه می‌شود.",
             color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Center
         )
+    }
+}
+
+data class NahjSection(val title: String, val body: String)
+
+private fun loadNahjSections(context: android.content.Context): List<NahjSection> {
+    val lines = context.assets.open("nahj_balaghah_openiti.mARkdown")
+        .bufferedReader(Charsets.UTF_8).use { it.readLines() }
+    val sections = mutableListOf<NahjSection>()
+    var started = false
+    var title = "مقدمه"
+    val body = StringBuilder()
+    fun saveSection() {
+        val text = body.toString().trim()
+        if (text.isNotBlank()) sections.add(NahjSection(title, text))
+        body.clear()
+    }
+    lines.forEach { raw ->
+        val line = raw.trim()
+        if (!started) {
+            if (line == "#META#Header#End#") started = true
+            return@forEach
+        }
+        when {
+            line.startsWith("### |") -> {
+                saveSection()
+                title = line.substringAfter("|").trim().ifBlank { "بخش بدون عنوان" }
+            }
+            line.startsWith("PageV") -> Unit
+            line.startsWith("~~") -> body.append(line.removePrefix("~~").trim()).append('\n')
+            line.startsWith("# ") -> body.append(line.removePrefix("# ").trim()).append('\n')
+            line.isBlank() -> body.append('\n')
+            line.startsWith("#") -> Unit
+            else -> body.append(line).append('\n')
+        }
+    }
+    saveSection()
+    return sections
+}
+
+@Composable
+fun NahjReaderScreen(modifier: Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var sections by remember { mutableStateOf<List<NahjSection>>(emptyList()) }
+    var selected by remember { mutableStateOf<NahjSection?>(null) }
+    var query by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            sections = withContext(Dispatchers.IO) { loadNahjSections(context) }
+        } catch (e: Exception) {
+            error = "بارگذاری متن نهج‌البلاغه انجام نشد: ${e.message ?: "خطای نامشخص"}"
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (selected != null) selected = null else onBack() }) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "بازگشت", tint = Forest)
+            }
+            Text("نهج‌البلاغه", color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        if (selected == null) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                placeholder = { Text("جستجو در عنوان و متن") }
+            )
+            Text("متن عربی · نسخه OpenITI", color = Color.Gray, fontSize = 11.sp,
+                modifier = Modifier.padding(vertical = 8.dp))
+            if (error != null) {
+                Text(error!!, color = MaterialTheme.colorScheme.error)
+            } else if (sections.isEmpty()) {
+                CircularProgressIndicator(color = Emerald)
+            } else {
+                val filtered = sections.filter {
+                    query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true)
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(filtered) { section ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selected = section },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(15.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(section.title, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold)
+                                Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(selected!!.title, color = Forest, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 10.dp))
+            LazyColumn {
+                item {
+                    Text(
+                        selected!!.body,
+                        modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).padding(18.dp),
+                        color = Ink, fontSize = 19.sp, lineHeight = 36.sp, textAlign = TextAlign.End
+                    )
+                    Text("منبع متن: OpenITI · نسخه عربی", color = Color.Gray, fontSize = 10.sp,
+                        modifier = Modifier.padding(vertical = 10.dp))
+                }
+            }
+        }
     }
 }
 
