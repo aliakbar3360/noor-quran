@@ -116,8 +116,24 @@ def get_all_links(host, title, prefix):
 
 def fetch_json_url(url):
     request = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=90) as response:
-        return json.loads(response.read().decode("utf-8"))
+    last_error = None
+    for attempt in range(7):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in (408, 429, 500, 502, 503, 504) or attempt == 6:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            delay = int(retry_after) if retry_after and retry_after.isdigit() else min(45, 2 ** (attempt + 1))
+            time.sleep(delay)
+        except urllib.error.URLError as error:
+            last_error = error
+            if attempt == 6:
+                raise
+            time.sleep(min(45, 2 ** (attempt + 1)))
+    raise last_error
 
 
 def download_quran_translation():
