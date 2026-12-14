@@ -137,23 +137,10 @@ def fetch_json_url(url):
 
 
 def download_quran_translation():
-    catalog = fetch_json_url("https://quranenc.com/api/v1/translations/list/fa?localization=fa")
-    entries = catalog.get("translations", [])
-    rowwad = next((
-        item for item in entries
-        if item.get("key") == "persian_ih"
-        or (
-            item.get("language_iso_code") == "fa"
-            and (
-                "rowwad" in (str(item.get("title", "")) + " " + str(item.get("description", ""))).lower()
-                or "رواد" in (str(item.get("title", "")) + " " + str(item.get("description", "")))
-            )
-        )
-    ), None)
-    if not rowwad or not rowwad.get("key"):
-        raise RuntimeError("QuranEnc Persian Rowwad translation was not found in the official catalog")
-
-    translation_key = rowwad["key"]
+    # QuranEnc's official Persian Rowwad page uses this translation key.
+    # The published release identified by the source mirror is version 1.1.3.
+    translation_key = "persian_ih"
+    translation_version = "1.1.3"
     verses = []
     for surah_number in range(1, 115):
         response = fetch_json_url(
@@ -172,8 +159,8 @@ def download_quran_translation():
         "publisher": "Rowwad Translation Center",
         "source": "QuranEnc.com",
         "translation_key": translation_key,
-        "version": rowwad.get("version", ""),
-        "last_update": rowwad.get("last_update", ""),
+        "version": translation_version,
+        "last_update": "",
         "terms": [
             "Do not modify, add to, or delete translation content.",
             "Clearly identify publisher and source: Rowwad Translation Center / QuranEnc.com.",
@@ -189,7 +176,7 @@ def download_quran_translation():
     print(json.dumps({
         "quran_translation": "Rowwad Persian",
         "translation_key": translation_key,
-        "version": rowwad.get("version", ""),
+        "version": translation_version,
         "verses": len(verses),
     }, ensure_ascii=False))
 
