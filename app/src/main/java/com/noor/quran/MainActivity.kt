@@ -818,6 +818,8 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
     var loadError by remember { mutableStateOf<String?>(null) }
     var selectedSurah by remember { mutableStateOf<QuranSurah?>(null) }
     var query by remember { mutableStateOf("") }
+    val readingPrefs = remember { context.getSharedPreferences("noor_reading_progress", android.content.Context.MODE_PRIVATE) }
+    var lastSurahNumber by remember { mutableIntStateOf(readingPrefs.getInt("last_quran_surah", 1)) }
 
     LaunchedEffect(Unit) {
         try {
@@ -912,6 +914,26 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                 }
                 else -> {
                     Text("۱۱۴ سوره · ${surahs.sumOf { it.ayahs.size }} آیه", color = Color.Gray, fontSize = 12.sp)
+                    val lastSurah = surahs.firstOrNull { it.number == lastSurahNumber }
+                    if (lastSurah != null && query.isBlank()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable {
+                                selectedSurah = lastSurah
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF0EB)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.History, null, tint = Emerald)
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("ادامه مطالعه", color = Forest, fontWeight = FontWeight.Bold)
+                                    Text("آخرین سوره: ${lastSurah.name}", color = Color.Gray, fontSize = 11.sp)
+                                }
+                                Icon(Icons.Rounded.ChevronRight, null, tint = Gold)
+                            }
+                        }
+                    }
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(vertical = 8.dp),
