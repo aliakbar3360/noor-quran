@@ -627,20 +627,119 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
 
 @Composable
 fun AudioScreen(modifier: Modifier) {
-    Column(modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Text("مرکز صوت", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
-        Text("تلاوت قرآن و فایل‌های صوتی دعاها", color = Emerald)
-        listOf("تلاوت قرآن", "دعاهای صحیفه سجادیه", "ادعیه و زیارات مفاتیح").forEach {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp)) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.PlayCircle, null, tint = Emerald, modifier = Modifier.size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(it, Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Medium)
-                    Text("به‌زودی", color = Gold, fontSize = 11.sp)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("noor_audio_settings", android.content.Context.MODE_PRIVATE) }
+    var selectedUri by remember { mutableStateOf(prefs.getString("audio_uri", null)) }
+    var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    var preparing by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var audioError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(player) {
+        onDispose { player?.release() }
+    }
+
+    fun prepareAndPlay(uriText: String) {
+        try {
+            player?.release()
+            playing = false
+            preparing = true
+            audioError = null
+            player = android.media.MediaPlayer().apply {
+                setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(context, android.net.Uri.parse(uriText))
+                setOnPreparedListener { media ->
+                    preparing = false
+                    media.start()
+                    playing = true
                 }
+                setOnCompletionListener { playing = false }
+                setOnErrorListener { _, _, _ ->
+                    preparing = false
+                    playing = false
+                    audioError = "پخش این فایل ممکن نشد؛ فایل صوتی دیگری انتخاب کن."
+                    true
+                }
+                prepareAsync()
+            }
+        } catch (_: Exception) {
+            preparing = false
+            playing = false
+            audioError = "بازکردن فایل صوتی ممکن نشد."
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                selectedUri = uri.toString()
+                prefs.edit().putString("audio_uri", uri.toString()).apply()
+                prepareAndPlay(uri.toString())
+            } catch (_: Exception) {
+                audioError = "دسترسی به فایل ذخیره نشد؛ دوباره انتخابش کن."
             }
         }
-        Text("پخش‌کننده و دانلود آفلاین صوت در مرحله اتصال منابع صوتی فعال می‌شود.", color = Color.Gray, fontSize = 11.sp)
+    }
+
+    Column(modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Text("مرکز صوت", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
+        Text("پخش فایل‌های تلاوت و دعا از حافظه گوشی", color = Emerald)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Headphones, null, tint = Gold, modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("پخش‌کننده نور", color = Forest, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(if (selectedUri == null) "هنوز فایلی انتخاب نشده" else "فایل صوتی انتخاب شده است", color = Color.Gray, fontSize = 11.sp)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = { audioPicker.launch(arrayOf("audio/*")) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Forest)
+                    ) {
+                        Icon(Icons.Rounded.FolderOpen, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("انتخاب فایل صوتی")
+                    }
+                    if (selectedUri != null) {
+                        OutlinedButton(
+                            onClick = {
+                                if (playing) {
+                                    player?.pause()
+                                    playing = false
+                                } else if (player != null) {
+                                    player?.start()
+                                    playing = true
+                                } else {
+                                    prepareAndPlay(selectedUri!!)
+                                }
+                            },
+                            enabled = !preparing
+                        ) {
+                            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null)
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (preparing) "در حال آماده‌سازی" else if (playing) "توقف موقت" else "پخش")
+                        }
+                    }
+                }
+                if (preparing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Emerald)
+                if (audioError != null) Text(audioError!!, color = Color.Red, fontSize = 12.sp)
+                Text(
+                    "فایل انتخاب‌شده روی همین گوشی پخش می‌شود و انتخاب آن ذخیره می‌ماند. برای پخش صوت کتاب‌ها، منابع صوتی معتبر باید جداگانه اضافه شوند.",
+                    color = Color.Gray, fontSize = 11.sp, lineHeight = 18.sp
+                )
+            }
+        }
     }
 }
 
