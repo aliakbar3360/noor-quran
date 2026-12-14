@@ -52,6 +52,13 @@ jobs:
           EOF
           echo "Downloaded OpenITI Nahj text: $(wc -c < app/src/main/assets/nahj_balaghah_openiti.mARkdown) bytes"
 
+      - name: Download Wikisource Sahifa and Mafatih texts
+        run: |
+          python3 scripts/download_library_texts.py
+          test -s app/src/main/assets/sahifa_sections.json
+          test -s app/src/main/assets/mafatih_sections.json
+          cp app/src/main/assets/WIKISOURCE_TEXT_NOTICE.json app/src/main/assets/WIKISOURCE_TEXT_NOTICE.json.copy
+
       - name: Build Noor APK
         run: gradle --no-daemon :app:assembleDebug
 
