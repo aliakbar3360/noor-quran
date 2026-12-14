@@ -18,12 +18,12 @@ object QuranRepository {
     fun load(context: Context): List<QuranSurah> {
         val translationRoot = context.assets.open("quran_translation.json")
             .bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
-        val translationRows = translationRoot.getJSONArray("result")
+        val translationRows = translationRoot.getJSONArray("quran")
         val translations = buildMap<String, String> {
             for (index in 0 until translationRows.length()) {
                 val row = translationRows.getJSONObject(index)
-                val key = "${row.optString("sura")}:${row.optString("aya")}"
-                put(key, row.optString("translation"))
+                val key = "${row.optString("chapter")}:${row.optString("verse")}"
+                put(key, row.optString("text"))
             }
         }
         require(translations.size == 6236 && translations.values.all { it.isNotBlank() }) {
