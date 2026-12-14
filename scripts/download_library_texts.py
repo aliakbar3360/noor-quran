@@ -22,8 +22,19 @@ def api(host, params):
         f"https://{host}/w/api.php?{query}",
         headers={"User-Agent": UA, "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=60) as response:
-        return json.loads(response.read().decode("utf-8"))
+    last_error = None
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            last_error = error
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 5:
+                raise
+            retry_after = error.headers.get("Retry-After")
+            delay = int(retry_after) if retry_after and retry_after.isdigit() else min(30, 2 ** (attempt + 1))
+            time.sleep(delay)
+    raise last_error
 
 
 class PageText(HTMLParser):
@@ -144,7 +155,7 @@ def main():
             })
         else:
             mafatih_empty_pages.append(title)
-        time.sleep(0.15)
+        time.sleep(1.0)
 
     (OUT / "mafatih_sections.json").write_text(
         json.dumps(mafatih_sections, ensure_ascii=False), encoding="utf-8"
