@@ -529,7 +529,12 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                         contentPadding = PaddingValues(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(surahs.filter { it.name.contains(query.trim(), ignoreCase = true) || it.number.toString() == query.trim() }) { surah ->
+                        items(surahs.filter { surah ->
+                            val term = query.trim()
+                            term.isEmpty() || surah.name.contains(term, ignoreCase = true) ||
+                                surah.number.toString() == term ||
+                                surah.ayahs.any { it.arabic.contains(term, ignoreCase = true) }
+                        }) { surah ->
                             Card(
                                 Modifier.fillMaxWidth().clickable { selectedSurah = surah },
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
