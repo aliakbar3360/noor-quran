@@ -345,20 +345,39 @@ fun PrayerTimesCard() {
 
 @Composable
 fun LibraryScreen(modifier: Modifier, onBook: (Book) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val filteredBooks = books.filter { book ->
+        val term = query.trim()
+        term.isEmpty() || book.title.contains(term, ignoreCase = true) ||
+            book.subtitle.contains(term, ignoreCase = true) ||
+            book.description.contains(term, ignoreCase = true)
+    }
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("کتابخانه نور", fontSize = 26.sp, color = Forest, fontWeight = FontWeight.Bold)
         Text("چهار گنجینه در یک همراه", color = Emerald, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
-            value = "", onValueChange = {}, readOnly = true,
-            placeholder = { Text("جستجو در کتاب‌ها") },
+            value = query, onValueChange = { query = it },
+            placeholder = { Text("جستجو در نام و توضیحات کتاب‌ها") },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                    Icon(Icons.Rounded.Close, contentDescription = "پاک‌کردن جستجو")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            singleLine = true
         )
         Spacer(Modifier.height(14.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(books) { book -> BookCard(book) { onBook(book) } }
+        if (filteredBooks.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                Text("کتابی با این عبارت پیدا نشد.", color = Color.Gray)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+                items(filteredBooks) { book -> BookCard(book) { onBook(book) } }
+            }
         }
     }
 }
