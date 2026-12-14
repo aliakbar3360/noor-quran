@@ -858,6 +858,17 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                                 lineHeight = 43.sp,
                                 textAlign = TextAlign.End
                             )
+                            if (ayah.translation.isNotBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    ayah.translation,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF52645C),
+                                    fontSize = 15.sp,
+                                    lineHeight = 27.sp,
+                                    textAlign = TextAlign.Start
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val verseKey = "${selectedSurah!!.number}:${ayah.number}"
@@ -894,7 +905,7 @@ fun QuranReaderScreen(modifier: Modifier, onBack: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, null, tint = Forest) }
                 Column {
                     Text("قرآن کریم", color = Forest, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("متن عربی عثمانی · منبع Tanzil", color = Emerald, fontSize = 11.sp)
+                    Text("متن عربی: Tanzil · ترجمه فارسی: مرکز ترجمه رواد / QuranEnc", color = Emerald, fontSize = 10.sp)
                 }
             }
             OutlinedTextField(
