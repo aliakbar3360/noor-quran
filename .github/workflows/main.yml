@@ -36,6 +36,22 @@ jobs:
           cp licenses/TANZIL_QURAN_NOTICE.txt app/src/main/assets/TANZIL_QURAN_NOTICE.txt
           echo "Downloaded Tanzil Uthmani XML: $(wc -c < app/src/main/assets/quran-uthmani.xml) bytes"
 
+      - name: Download verified Nahj al-Balagha text (OpenITI)
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/OpenITI/0425AH/master/data/0406SharifRadi/0406SharifRadi.NahjBalagha/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown" --output app/src/main/assets/nahj_balaghah_openiti.mARkdown
+          test -s app/src/main/assets/nahj_balaghah_openiti.mARkdown
+          cat > app/src/main/assets/OPENITI_NOTICE.txt <<'EOF'
+          Nahj al-Balagha Arabic text
+          Source: OpenITI corpus, URI 0406SharifRadi.NahjBalagha.Shia20200618-ara1
+          Source edition: Shia Online Library digitization; text cleaned and annotated by OpenITI.
+          License: OpenITI corpus release, CC BY-NC-SA 4.0.
+          Source: https://github.com/OpenITI/0425AH
+          Text: https://raw.githubusercontent.com/OpenITI/0425AH/master/data/0406SharifRadi/0406SharifRadi.NahjBalagha/0406SharifRadi.NahjBalagha.Shia20200618-ara1.mARkdown
+          This text is provided for non-commercial use under the license above. Attribution and share-alike terms apply.
+          EOF
+          echo "Downloaded OpenITI Nahj text: $(wc -c < app/src/main/assets/nahj_balaghah_openiti.mARkdown) bytes"
+
       - name: Build Noor APK
         run: gradle --no-daemon :app:assembleDebug
 
