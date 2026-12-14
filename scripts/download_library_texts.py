@@ -120,7 +120,7 @@ def main():
     # Arabic Sahifa: Wikimedia Wikisource text, CC BY-SA; expected 54 core duas.
     sahifa_title = "الصحيفة السجادية"
     sahifa_text = clean(extract_page("ar.wikisource.org", sahifa_title))
-    heading = re.compile(r"(?m)^\\s*((?:الدعاء|الدعای|دعای|دعاء)\\s+[^\\n:：]+)(?::|：)?\\s*(.*)$")
+    heading = re.compile(r"(?m)^\s*((?:الدعاء|الدعای|دعای|دعاء)\s+[^\n:：]+)(?::|：)?\s*(.*)$")
     matches = list(heading.finditer(sahifa_text))
     sahifa_sections = []
     if matches:
@@ -137,6 +137,8 @@ def main():
     )
     if not sahifa_text or len(sahifa_text) < 5000:
         raise RuntimeError("Sahifa extraction unexpectedly short; refusing incomplete asset")
+    if len(sahifa_sections) != 54:
+        raise RuntimeError(f"Sahifa must contain exactly 54 core supplications; extracted {len(sahifa_sections)}")
 
     # Ship a complete, public-domain scanned 1937 Persian edition as an offline PDF.
     file_title = "File:کتاب مفاتیح الجنان.pdf"
